@@ -263,20 +263,70 @@ describe('markmend parser', () => {
     ])
   })
 
-  it.each(['static', 'streaming'] as const)('ends bare links at CJK punctuation in %s mode', async (mode) => {
+  it.each(['static', 'streaming'] as const)('preserves the security opt-out without disabling HTML or other syntax in %s mode', async (mode) => {
+    const source = '<span onclick="alert(1)">**bold**</span>'
+    const safe = await createMarkmendParser().parse(source, mode)
+    expect(JSON.stringify(safe.document.nodes)).not.toContain('onclick')
+    const trusted = await createMarkmendParser({
+      syntax: { security: false },
+    }).parse(source, mode)
+    expect(JSON.stringify(trusted.document.nodes)).toContain('onclick')
+    expect(JSON.stringify(trusted.document.nodes)).toContain('["strong",{},"bold"]')
+  })
+
+  it('keeps automatic links disabled while explicit links and HTML still work', async () => {
+    const { document } = await createMarkmendParser({
+      parserOptions: { linkify: false },
+    }).parse('www.example.com [explicit](https://example.com) <kbd>Enter</kbd>', 'static')
+    const nodes = JSON.stringify(document.nodes)
+    expect(nodes).not.toContain('http://www.example.com')
+    expect(nodes).toContain('www.example.com')
+    expect(nodes).toContain('["a",{"href":"https://example.com"},"explicit"]')
+    expect(nodes).toContain('"kbd"')
+  })
+
+  it('sanitizes nodes produced by user post hooks', async () => {
+    const { document } = await createMarkmendParser({
+      parserOptions: {
+        plugins: [
+          {
+            name: 'post-content',
+            post(state) {
+              state.tree.nodes.push([
+                'a',
+                { href: 'javascript:alert(1)', onclick: 'alert(1)' },
+                'Injected',
+              ])
+            },
+          },
+        ],
+      },
+    }).parse('Content', 'static')
+    expect(JSON.stringify(document.nodes)).toContain('Injected')
+    expect(JSON.stringify(document.nodes)).not.toContain('javascript:')
+    expect(JSON.stringify(document.nodes)).not.toContain('onclick')
+  })
+
+  it('preserves configured security rules instead of replacing them with Comark defaults', async () => {
+    const { document } = await createMarkmendParser({
+      syntax: {
+        security: {
+          blockedTags: ['iframe'],
+        },
+      },
+    }).parse('<iframe src="https://example.com"></iframe>\n\nVisible', 'static')
+    expect(JSON.stringify(document.nodes)).not.toContain('iframe')
+    expect(JSON.stringify(document.nodes)).toContain('Visible')
+  })
+
+  it.each(['static', 'streaming'] as const)('uses Comark default link detection with CJK punctuation in %s mode', async (mode) => {
     const { document } = await createMarkmendParser().parse(
       '访问 www.example.com/path。然后打开 https://example.com/path，再看 [链接](https://example.com/a。b)',
       mode,
     )
 
     expect(document.nodes[0]?.slice(2)).toEqual([
-      '访问 ',
-      [
-        'a',
-        { href: 'http://www.example.com/path' },
-        'www.example.com/path',
-      ],
-      '。然后打开 ',
+      '访问 www.example.com/path。然后打开 ',
       [
         'a',
         { href: 'https://example.com/path' },

@@ -2,7 +2,7 @@ import type { MathExtension } from '@stream-markdown/core'
 import type { ComarkPlugin } from 'comark'
 import type { KatexOptions } from 'katex'
 import type { MathRuntimeOptions } from './types'
-import mathPlugin from 'comark/plugins/math'
+import mathPlugin from '@comark/plugin-katex'
 import { createKatexRuntime } from './runtime'
 
 export interface MathExtensionOptions<TErrorComponent = never> extends MathRuntimeOptions {

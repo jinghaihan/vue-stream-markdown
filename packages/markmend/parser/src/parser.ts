@@ -8,7 +8,6 @@ import type {
 import { completeMarkdownResult } from '@markmend/core'
 import { createMarkdownParser } from 'comark'
 import footnotes from 'comark/plugins/footnotes'
-import linkify from 'comark/plugins/linkify'
 import security from 'comark/plugins/security'
 import cjkFriendly from 'markdown-it-cjk-friendly'
 import { hidePendingFootnoteReferences } from './footnotes'
@@ -57,11 +56,6 @@ export function createMarkmendParser(
         ? [literalTagContent.plugin]
         : []),
       ...(options.parserOptions?.plugins ?? []),
-      ...(options.parserOptions?.linkify === false
-        ? []
-        : [
-            linkify({ fuzzyLink: true }),
-          ]),
       ...(options.syntax?.cjk === false
         ? []
         : [
@@ -70,11 +64,9 @@ export function createMarkmendParser(
               markdownItPlugins: [cjkFriendly],
             },
           ]),
-      ...(options.syntax?.security === false
-        ? []
-        : [
-            security(options.syntax?.security),
-          ]),
+      options.syntax?.security === false
+        ? { name: 'security' }
+        : security(options.syntax?.security),
       ...(options.syntax?.footnotes === false
         ? []
         : [
