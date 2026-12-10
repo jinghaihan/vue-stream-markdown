@@ -8,7 +8,7 @@
     "dev": "nuxt dev",
     "prebuild": "pnpm -w build",
     "build": "nuxt generate",
-    "preview": "nuxt preview"
+    "preview": "serve .output/public"
   },
   "dependencies": {
     "@vueuse/core": "catalog:frontend",
@@ -24,6 +24,7 @@
     "vue-stream-markdown": "workspace:*"
   },
   "devDependencies": {
+    "serve": "^14.2.8",
     "vite": "^8.4.0"
   }
 }
