@@ -49,19 +49,20 @@ export function createMarkmendParser(
   let document = EMPTY_DOCUMENT
   let parseResult: MarkmendParseResult = { document }
   let pending: Promise<void> = Promise.resolve()
+  const { linkify: linkifyOption, ...parserOptions } = options.parserOptions ?? {}
 
   const parseMarkdown = createMarkdownParser({
-    ...options.parserOptions,
+    ...parserOptions,
     plugins: [
       ...(literalTagContent
         ? [literalTagContent.plugin]
         : []),
       ...(options.parserOptions?.plugins ?? []),
-      ...(options.parserOptions?.linkify === false
-        ? []
-        : [
-            linkify({ fuzzyLink: true }),
-          ]),
+      // Named overrides suppress Comark 0.10 defaults without disabling its
+      // other built-in plugins or overriding explicitly supplied user plugins.
+      linkifyOption === false
+        ? { name: 'linkify' }
+        : linkify({ fuzzyLink: true }),
       ...(options.syntax?.cjk === false
         ? []
         : [
@@ -70,11 +71,9 @@ export function createMarkmendParser(
               markdownItPlugins: [cjkFriendly],
             },
           ]),
-      ...(options.syntax?.security === false
-        ? []
-        : [
-            security(options.syntax?.security),
-          ]),
+      options.syntax?.security === false
+        ? { name: 'security' }
+        : security(options.syntax?.security),
       ...(options.syntax?.footnotes === false
         ? []
         : [
