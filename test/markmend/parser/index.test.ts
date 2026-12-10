@@ -319,20 +319,14 @@ describe('markmend parser', () => {
     expect(JSON.stringify(document.nodes)).toContain('Visible')
   })
 
-  it.each(['static', 'streaming'] as const)('ends bare links at CJK punctuation in %s mode', async (mode) => {
+  it.each(['static', 'streaming'] as const)('uses Comark default link detection with CJK punctuation in %s mode', async (mode) => {
     const { document } = await createMarkmendParser().parse(
       '访问 www.example.com/path。然后打开 https://example.com/path，再看 [链接](https://example.com/a。b)',
       mode,
     )
 
     expect(document.nodes[0]?.slice(2)).toEqual([
-      '访问 ',
-      [
-        'a',
-        { href: 'http://www.example.com/path' },
-        'www.example.com/path',
-      ],
-      '。然后打开 ',
+      '访问 www.example.com/path。然后打开 ',
       [
         'a',
         { href: 'https://example.com/path' },

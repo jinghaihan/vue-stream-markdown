@@ -8,7 +8,6 @@ import type {
 import { completeMarkdownResult } from '@markmend/core'
 import { createMarkdownParser } from 'comark'
 import footnotes from 'comark/plugins/footnotes'
-import linkify from 'comark/plugins/linkify'
 import security from 'comark/plugins/security'
 import cjkFriendly from 'markdown-it-cjk-friendly'
 import { hidePendingFootnoteReferences } from './footnotes'
@@ -49,20 +48,14 @@ export function createMarkmendParser(
   let document = EMPTY_DOCUMENT
   let parseResult: MarkmendParseResult = { document }
   let pending: Promise<void> = Promise.resolve()
-  const { linkify: linkifyOption, ...parserOptions } = options.parserOptions ?? {}
 
   const parseMarkdown = createMarkdownParser({
-    ...parserOptions,
+    ...options.parserOptions,
     plugins: [
       ...(literalTagContent
         ? [literalTagContent.plugin]
         : []),
       ...(options.parserOptions?.plugins ?? []),
-      // Named overrides suppress Comark 0.10 defaults without disabling its
-      // other built-in plugins or overriding explicitly supplied user plugins.
-      linkifyOption === false
-        ? { name: 'linkify' }
-        : linkify({ fuzzyLink: true }),
       ...(options.syntax?.cjk === false
         ? []
         : [
