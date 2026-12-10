@@ -4,6 +4,11 @@ import { version } from '../package.json'
 export default defineNuxtConfig({
   extends: ['comark-docs'],
 
+  components: [
+    { path: '~/components/prose', pathPrefix: false, global: true },
+    '~/components',
+  ],
+
   app: {
     head: {
       link: [
