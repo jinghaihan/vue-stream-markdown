@@ -11,6 +11,7 @@ import footnotes from 'comark/plugins/footnotes'
 import security from 'comark/plugins/security'
 import cjkFriendly from 'markdown-it-cjk-friendly'
 import { hidePendingFootnoteReferences } from './footnotes'
+import { createGfmEmailLinkifyPlugin } from './linkify'
 import { createLiteralTagContentProcessor } from './literal-tag-content'
 
 export type MarkdownMode = 'static' | 'streaming'
@@ -56,6 +57,7 @@ export function createMarkmendParser(
         ? [literalTagContent.plugin]
         : []),
       ...(options.parserOptions?.plugins ?? []),
+      createGfmEmailLinkifyPlugin(),
       ...(options.syntax?.cjk === false
         ? []
         : [
