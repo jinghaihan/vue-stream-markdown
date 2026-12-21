@@ -52,3 +52,7 @@ import MyButton from './button.vue'
 | Spin           | -                       | Loading spinner        |
 | Tooltip        | `UITooltipProps`        | Tooltip component      |
 | ZoomContainer  | `UIZoomContainerProps`  | Zoom wrapper           |
+
+The built-in Modal and Alert move focus inside when opened, keep Tab navigation within the dialog, and restore focus to the opener when closed. When dialogs are nested, Escape closes only the topmost dialog. Dropdowns opened inside a dialog stay within its focus scope.
+
+Custom Modal and Alert replacements are responsible for providing equivalent keyboard navigation and focus management.

@@ -43,6 +43,8 @@
   "dependencies": {
     "@floating-ui/dom": "catalog:frontend",
     "@vueuse/core": "catalog:frontend",
+    "@vueuse/integrations": "catalog:frontend",
+    "focus-trap": "catalog:frontend",
     "@markmend/parser": "workspace:*",
     "@stream-markdown/core": "workspace:*"
   },

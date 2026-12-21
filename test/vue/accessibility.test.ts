@@ -78,17 +78,19 @@ describe('modal accessibility', () => {
     })
     await nextTick()
 
-    expect(addEventListener.mock.calls.some(([type]) => type === 'keyup')).toBe(false)
+    expect(addEventListener.mock.calls.some(([type]) => type === 'keydown')).toBe(false)
 
     await wrapper.setProps({ open: true } as never)
-    expect(addEventListener.mock.calls.some(([type]) => type === 'keyup')).toBe(true)
+    await nextTick()
+    expect(addEventListener.mock.calls.some(([type]) => type === 'keydown')).toBe(true)
 
     await wrapper.setProps({ open: false } as never)
-    expect(removeEventListener.mock.calls.some(([type]) => type === 'keyup')).toBe(true)
+    expect(removeEventListener.mock.calls.some(([type]) => type === 'keydown')).toBe(true)
+    wrapper.unmount()
   })
 
   it('exposes modal semantics and uses its title as the accessible name', async () => {
-    mount(Modal, {
+    const wrapper = mount(Modal, {
       attachTo: document.body,
       props: {
         open: true,
@@ -102,10 +104,11 @@ describe('modal accessibility', () => {
 
     expect(dialog?.getAttribute('aria-modal')).toBe('true')
     expect(dialog?.getAttribute('aria-label')).toBe('Image preview')
+    wrapper.unmount()
   })
 
   it('associates slotted titles through aria-labelledby', async () => {
-    mount(Modal, {
+    const wrapper = mount(Modal, {
       attachTo: document.body,
       props: {
         open: true,
@@ -123,5 +126,6 @@ describe('modal accessibility', () => {
 
     expect(dialog?.getAttribute('aria-labelledby')).toBe('code-modal-title')
     expect(title?.textContent).toBe('TypeScript')
+    wrapper.unmount()
   })
 })

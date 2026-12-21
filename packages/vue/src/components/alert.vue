@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import type { UIAlertProps } from '../types'
 import {
-  getDocument,
   getDocumentBody,
   getOverlayContainer,
-  isEscapeKeyEvent,
 } from '@stream-markdown/core'
-import { createReusableTemplate, useEventListener } from '@vueuse/core'
+import { createReusableTemplate } from '@vueuse/core'
 import { computed, onMounted, ref } from 'vue'
 import { useContext, useI18n } from '../composables'
+import { useDialogFocus } from '../composables/use-dialog-focus'
 
 const props = withDefaults(defineProps<UIAlertProps>(), {
   zIndex: 9999,
@@ -27,14 +26,12 @@ const { t } = useI18n()
 const open = defineModel<boolean>('open', { required: false, default: false })
 
 const container = ref<HTMLElement>()
+const dialog = ref<HTMLElement>()
 
 const [DefineTemplate, ReuseTemplate] = createReusableTemplate()
 
 const confirmLabel = computed(() => props.confirmText || t('button.confirm'))
 const cancelLabel = computed(() => props.cancelText || t('button.cancel'))
-const keyupTarget = computed(() => open.value
-  ? getDocument()
-  : undefined)
 
 function handleConfirm() {
   emits('confirm')
@@ -46,10 +43,7 @@ function handleCancel() {
   open.value = false
 }
 
-useEventListener(keyupTarget, 'keyup', (event) => {
-  if (isEscapeKeyEvent(event))
-    handleCancel()
-})
+useDialogFocus(dialog, open, handleCancel)
 
 onMounted(() => {
   container.value = getOverlayContainer() || getDocumentBody() || undefined
@@ -60,7 +54,12 @@ onMounted(() => {
   <DefineTemplate>
     <div
       v-if="open"
+      ref="dialog"
       data-stream-markdown="alert"
+      role="alertdialog"
+      aria-modal="true"
+      :aria-label="title"
+      tabindex="-1"
       class="p-6 border border-border rounded-xl bg-background flex flex-col gap-4 max-w-[28rem] w-full shadow-[0_20px_25px_-5px_rgb(0_0_0_/_0.1),0_8px_10px_-6px_rgb(0_0_0_/_0.1)] left-1/2 top-1/2 fixed -translate-x-1/2 -translate-y-1/2"
       :style="{ zIndex }"
       @click.stop
