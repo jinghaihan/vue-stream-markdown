@@ -81,8 +81,8 @@ catalogs:
     eslint-plugin-format: ^2.0.1
     vue-tsc: ^3.3.14
   parser:
-    '@comark/plugin-katex': ^0.10.0
-    comark: ^0.10.0
+    '@comark/plugin-katex': ^0.10.1
+    comark: ^0.10.1
     markdown-it-cjk-friendly: ^3.0.0
   playground:
     '@monaco-editor/loader': ^1.7.0
