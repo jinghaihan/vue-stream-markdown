@@ -34,7 +34,7 @@
     "@stream-markdown/mermaid": "workspace:*",
     "@stream-markdown/pele": "workspace:*",
     "beautiful-mermaid": "^1.1.3",
-    "shiki": "^4.0.2",
+    "shiki": "^4.7.0",
     "vue-stream-markdown": "workspace:*"
   }
 }

@@ -405,8 +405,9 @@ export declare const UI: {
       cancel: () => any;
       confirm: () => any;
     }, import("vue").PublicProps, {
-      icon: string;
+      open: boolean;
       zIndex: number;
+      icon: string;
     }, false, {}, {}, import("vue").GlobalComponents, import("vue").GlobalDirectives, string, {}, any, import("vue").ComponentProvideOptions, {
       P: {};
       B: {};
@@ -421,8 +422,9 @@ export declare const UI: {
       onConfirm?: (() => any) | undefined;
       "onUpdate:open"?: ((value: boolean) => any) | undefined;
     }>, {}, {}, {}, {}, {
-      icon: string;
+      open: boolean;
       zIndex: number;
+      icon: string;
     }>;
     __isFragment?: never;
     __isTeleport?: never;
@@ -439,8 +441,9 @@ export declare const UI: {
     cancel: () => any;
     confirm: () => any;
   }, string, {
-    icon: string;
+    open: boolean;
     zIndex: number;
+    icon: string;
   }, {}, string, {}, import("vue").GlobalComponents, import("vue").GlobalDirectives, string, import("vue").ComponentProvideOptions> & import("vue").VNodeProps & import("vue").AllowedComponentProps & import("vue").ComponentCustomProps & (new () => {
     $slots: {
       default?: (props: {}) => any;
@@ -453,12 +456,12 @@ export declare const UI: {
   }, string, import("vue").PublicProps, Readonly<UIButtonProps> & Readonly<{
     onClick?: ((event: MouseEvent, item?: import("@stream-markdown/core").SelectOption | undefined) => any) | undefined;
   }>, {
+    variant: "icon" | "text";
     buttonStyle: import("vue").CSSProperties;
+    iconWidth: number;
     iconHeight: number;
     iconStyle: import("vue").CSSProperties;
-    iconWidth: number;
     options: import("@stream-markdown/core").SelectOption[];
-    variant: "icon" | "text";
   }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
   readonly Caret: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
   readonly Dropdown: {
@@ -496,8 +499,8 @@ export declare const UI: {
   });
   readonly ErrorComponent: {
     new (...args: any[]): import("vue").CreateComponentPublicInstanceWithMixins<Readonly<UIErrorComponentProps> & Readonly<{}>, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, import("vue").PublicProps, {
-      showIcon: boolean;
       variant: import("@stream-markdown/core").UIErrorVariant;
+      showIcon: boolean;
     }, false, {}, {}, import("vue").GlobalComponents, import("vue").GlobalDirectives, string, {}, any, import("vue").ComponentProvideOptions, {
       P: {};
       B: {};
@@ -506,23 +509,23 @@ export declare const UI: {
       M: {};
       Defaults: {};
     }, Readonly<UIErrorComponentProps> & Readonly<{}>, {}, {}, {}, {}, {
-      showIcon: boolean;
       variant: import("@stream-markdown/core").UIErrorVariant;
+      showIcon: boolean;
     }>;
     __isFragment?: never;
     __isTeleport?: never;
     __isSuspense?: never;
   } & import("vue").ComponentOptionsBase<Readonly<UIErrorComponentProps> & Readonly<{}>, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, {
-    showIcon: boolean;
     variant: import("@stream-markdown/core").UIErrorVariant;
+    showIcon: boolean;
   }, {}, string, {}, import("vue").GlobalComponents, import("vue").GlobalDirectives, string, import("vue").ComponentProvideOptions> & import("vue").VNodeProps & import("vue").AllowedComponentProps & import("vue").ComponentCustomProps & (new () => {
     $slots: {
       default?: (props: {}) => any;
     };
   });
   readonly Icon: import("vue").DefineComponent<UIIconProps, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<UIIconProps> & Readonly<{}>, {
-    height: number;
     width: number;
+    height: number;
   }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
   readonly Image: import("vue").DefineComponent<UIImageProps, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {} & {
     error: (event: Event) => any;
@@ -531,8 +534,8 @@ export declare const UI: {
     onError?: ((event: Event) => any) | undefined;
     onLoad?: ((event: Event) => any) | undefined;
   }>, {
-    margin: number;
     preview: boolean;
+    margin: number;
   }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
   readonly Modal: {
     new (...args: any[]): import("vue").CreateComponentPublicInstanceWithMixins<Readonly<UIModalProps & {
@@ -542,8 +545,9 @@ export declare const UI: {
     }>, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {
       "update:open": (value: boolean) => any;
     }, import("vue").PublicProps, {
-      transition: string;
+      open: boolean;
       zIndex: number;
+      transition: string;
     }, false, {}, {}, import("vue").GlobalComponents, import("vue").GlobalDirectives, string, {}, any, import("vue").ComponentProvideOptions, {
       P: {};
       B: {};
@@ -556,8 +560,9 @@ export declare const UI: {
     }> & Readonly<{
       "onUpdate:open"?: ((value: boolean) => any) | undefined;
     }>, {}, {}, {}, {}, {
-      transition: string;
+      open: boolean;
       zIndex: number;
+      transition: string;
     }>;
     __isFragment?: never;
     __isTeleport?: never;
@@ -569,8 +574,9 @@ export declare const UI: {
   }>, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {
     "update:open": (value: boolean) => any;
   }, string, {
-    transition: string;
+    open: boolean;
     zIndex: number;
+    transition: string;
   }, {}, string, {}, import("vue").GlobalComponents, import("vue").GlobalDirectives, string, import("vue").ComponentProvideOptions> & import("vue").VNodeProps & import("vue").AllowedComponentProps & import("vue").ComponentCustomProps & (new () => {
     $slots: {
       title?: (props: {}) => any;
@@ -594,8 +600,9 @@ export declare const UI: {
     onChange?: ((value: string) => any) | undefined;
     "onUpdate:value"?: ((value: string) => any) | undefined;
   }>, {
-    buttonStyle: import("vue").CSSProperties;
+    value: string;
     options: import("@stream-markdown/core").SelectOption[];
+    buttonStyle: import("vue").CSSProperties;
   }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
   readonly Spin: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
   readonly Tooltip: {
@@ -603,9 +610,9 @@ export declare const UI: {
       show: () => void;
       hide: () => void;
     }, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, import("vue").PublicProps, {
-      delay: number | [number, number];
-      placement: "bottom" | "bottom-end" | "bottom-start" | "left" | "left-end" | "left-start" | "right" | "right-end" | "right-start" | "top" | "top-end" | "top-start";
       trigger: "click" | "hover";
+      placement: "bottom" | "bottom-end" | "bottom-start" | "left" | "left-end" | "left-start" | "right" | "right-end" | "right-start" | "top" | "top-end" | "top-start";
+      delay: number | [number, number];
     }, false, {}, {}, import("vue").GlobalComponents, import("vue").GlobalDirectives, string, {}, any, import("vue").ComponentProvideOptions, {
       P: {};
       B: {};
@@ -617,9 +624,9 @@ export declare const UI: {
       show: () => void;
       hide: () => void;
     }, {}, {}, {}, {
-      delay: number | [number, number];
-      placement: "bottom" | "bottom-end" | "bottom-start" | "left" | "left-end" | "left-start" | "right" | "right-end" | "right-start" | "top" | "top-end" | "top-start";
       trigger: "click" | "hover";
+      placement: "bottom" | "bottom-end" | "bottom-start" | "left" | "left-end" | "left-start" | "right" | "right-end" | "right-start" | "top" | "top-end" | "top-start";
+      delay: number | [number, number];
     }>;
     __isFragment?: never;
     __isTeleport?: never;
@@ -628,9 +635,9 @@ export declare const UI: {
     show: () => void;
     hide: () => void;
   }, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, {
-    delay: number | [number, number];
-    placement: "bottom" | "bottom-end" | "bottom-start" | "left" | "left-end" | "left-start" | "right" | "right-end" | "right-start" | "top" | "top-end" | "top-start";
     trigger: "click" | "hover";
+    placement: "bottom" | "bottom-end" | "bottom-start" | "left" | "left-end" | "left-start" | "right" | "right-end" | "right-start" | "top" | "top-end" | "top-start";
+    delay: number | [number, number];
   }, {}, string, {}, import("vue").GlobalComponents, import("vue").GlobalDirectives, string, import("vue").ComponentProvideOptions> & import("vue").VNodeProps & import("vue").AllowedComponentProps & import("vue").ComponentCustomProps & (new () => {
     $slots: {
       default?: (props: {}) => any;
@@ -640,11 +647,11 @@ export declare const UI: {
   });
   readonly ZoomContainer: {
     new (...args: any[]): import("vue").CreateComponentPublicInstanceWithMixins<Readonly<UIZoomContainerProps> & Readonly<{}>, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, import("vue").PublicProps, {
-      containerStyle: import("vue").CSSProperties;
-      controlSize: "large" | "vanilla";
       interactive: boolean;
-      position: import("@stream-markdown/core").ZoomControlPosition;
       showControl: boolean;
+      controlSize: "large" | "vanilla";
+      position: import("@stream-markdown/core").ZoomControlPosition;
+      containerStyle: import("vue").CSSProperties;
     }, false, {}, {}, import("vue").GlobalComponents, import("vue").GlobalDirectives, string, {}, any, import("vue").ComponentProvideOptions, {
       P: {};
       B: {};
@@ -653,21 +660,21 @@ export declare const UI: {
       M: {};
       Defaults: {};
     }, Readonly<UIZoomContainerProps> & Readonly<{}>, {}, {}, {}, {}, {
-      containerStyle: import("vue").CSSProperties;
-      controlSize: "large" | "vanilla";
       interactive: boolean;
-      position: import("@stream-markdown/core").ZoomControlPosition;
       showControl: boolean;
+      controlSize: "large" | "vanilla";
+      position: import("@stream-markdown/core").ZoomControlPosition;
+      containerStyle: import("vue").CSSProperties;
     }>;
     __isFragment?: never;
     __isTeleport?: never;
     __isSuspense?: never;
   } & import("vue").ComponentOptionsBase<Readonly<UIZoomContainerProps> & Readonly<{}>, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, {
-    containerStyle: import("vue").CSSProperties;
-    controlSize: "large" | "vanilla";
     interactive: boolean;
-    position: import("@stream-markdown/core").ZoomControlPosition;
     showControl: boolean;
+    controlSize: "large" | "vanilla";
+    position: import("@stream-markdown/core").ZoomControlPosition;
+    containerStyle: import("vue").CSSProperties;
   }, {}, string, {}, import("vue").GlobalComponents, import("vue").GlobalDirectives, string, import("vue").ComponentProvideOptions> & import("vue").VNodeProps & import("vue").AllowedComponentProps & import("vue").ComponentCustomProps & (new () => {
     $slots: {
       controls?: (props: {

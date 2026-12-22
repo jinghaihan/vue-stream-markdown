@@ -31,7 +31,7 @@
   },
   "dependencies": {
     "@stream-markdown/core": "workspace:*",
-    "mermaid": "^11.13.0"
+    "mermaid": "^13.0.0"
   },
   "devDependencies": {
     "tsdown": "catalog:build",

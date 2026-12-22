@@ -33,9 +33,9 @@
     "prepublishOnly": "pnpm build"
   },
   "dependencies": {
-    "@shikijs/stream": "^4.4.3",
+    "@shikijs/stream": "^4.7.0",
     "@stream-markdown/core": "workspace:*",
-    "shiki": "^4.0.2"
+    "shiki": "^4.7.0"
   },
   "devDependencies": {
     "tsdown": "catalog:build"

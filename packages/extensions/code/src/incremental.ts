@@ -47,13 +47,6 @@ function configurationKey(options: TokenOptions): string | undefined {
   }
 }
 
-function shiftOffsets(rows: ThemedToken[][], offset: number) {
-  for (const row of rows) {
-    for (const token of row)
-      token.offset += offset
-  }
-}
-
 export async function incrementalCodeToTokens(highlighter: Highlighter, code: string, options: TokenOptions): Promise<TokensResult> {
   const key = configurationKey(options)
   const lastNewline = code.lastIndexOf('\n')
@@ -88,10 +81,12 @@ export async function incrementalCodeToTokens(highlighter: Highlighter, code: st
           ? line.slice(0, -1)
           : line
         result = highlighter.codeToTokens(normalized, config as TokenOptions)
-        shiftOffsets(result.tokens, offset)
-        // The official tokenizer consumes only the first row, then appends a newline token.
-        // Copy the row array so its synthetic newline doesn't change our row output.
-        newRows.push(result.tokens[0]?.slice() ?? [])
+        // The tokenizer mutates token offsets and appends a synthetic newline.
+        // Keep independent tokens with offsets relative to the complete block.
+        newRows.push(result.tokens[0]?.map(token => ({
+          ...token,
+          offset: token.offset + offset,
+        })) ?? [])
         offset += line.length + 1
         return result
       },

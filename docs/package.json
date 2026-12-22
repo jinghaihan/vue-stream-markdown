@@ -19,12 +19,12 @@
     "@stream-markdown/mermaid": "workspace:*",
     "@stream-markdown/pele": "workspace:*",
     "comark-docs": "github:comarkdown/comark-docs#9a92f4cceda42fb87f62c790ecaa6fbd464b9762",
-    "katex": "^0.16.38",
-    "nuxt": "^4.7.0",
+    "katex": "^0.19.1",
+    "nuxt": "^4.7.1",
     "vue-stream-markdown": "workspace:*"
   },
   "devDependencies": {
     "serve": "^14.2.8",
-    "vite": "^8.4.0"
+    "vite": "^8.4.5"
   }
 }

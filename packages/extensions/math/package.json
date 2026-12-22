@@ -35,7 +35,7 @@
     "@comark/plugin-katex": "catalog:parser",
     "comark": "catalog:parser",
     "@stream-markdown/core": "workspace:*",
-    "katex": "^0.16.38"
+    "katex": "^0.19.1"
   },
   "devDependencies": {
     "tsdown": "catalog:build"
