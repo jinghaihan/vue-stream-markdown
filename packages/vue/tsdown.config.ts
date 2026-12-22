@@ -46,5 +46,9 @@ export default defineConfig({
       from: ['./src/theme.css'],
       to: './dist',
     },
+    {
+      from: ['./node_modules/@vueuse/integrations/LICENSE'],
+      to: './dist/licenses/vueuse',
+    },
   ],
 })

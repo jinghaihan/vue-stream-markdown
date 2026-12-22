@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import type { UIModalProps } from '../types'
 import {
-  getDocument,
   getDocumentBody,
   getOverlayContainer,
-  isEscapeKeyEvent,
 } from '@stream-markdown/core'
-import { createReusableTemplate, useEventListener } from '@vueuse/core'
+import { createReusableTemplate } from '@vueuse/core'
 import { computed, onMounted, ref, useSlots } from 'vue'
 import { useContext } from '../composables'
+import { useDialogFocus } from '../composables/use-dialog-focus'
 
 const props = withDefaults(defineProps<UIModalProps>(), {
   zIndex: 9999,
@@ -21,6 +20,7 @@ const { isDark, rootStyle } = useContext()
 const open = defineModel<boolean>('open', { required: false, default: false })
 
 const container = ref<HTMLElement>()
+const dialog = ref<HTMLElement>()
 
 const [DefineTemplate, ReuseTemplate] = createReusableTemplate()
 
@@ -33,17 +33,11 @@ const showHeader = computed(() => !!props.title || !!slots.title || !!slots.extr
 const accessibleLabel = computed(() => props.ariaLabel || (!props.titleId
   ? props.title
   : undefined))
-const keyupTarget = computed(() => open.value
-  ? getDocument()
-  : undefined)
-
-useEventListener(keyupTarget, 'keyup', (event) => {
-  if (isEscapeKeyEvent(event)) {
-    if (props.close)
-      props.close()
-    else
-      open.value = false
-  }
+useDialogFocus(dialog, open, () => {
+  if (props.close)
+    props.close()
+  else
+    open.value = false
 })
 
 onMounted(() => {
@@ -55,9 +49,11 @@ onMounted(() => {
   <DefineTemplate>
     <div
       v-if="open"
+      ref="dialog"
       data-stream-markdown="modal"
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
       :aria-label="accessibleLabel"
       :aria-labelledby="titleId"
       class="stream-markdown bg-background flex flex-col inset-0 fixed"

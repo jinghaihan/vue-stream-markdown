@@ -106,7 +106,8 @@ export function useFloating(options: UseFloatingOptions) {
   const getAppendTo = () => {
     if (!isClient())
       return options.getContainer?.() || 'body'
-    const target = options.getContainer?.() || parentEl.value
+    const dialog = referenceEl.value?.closest('[data-stream-markdown="modal"], [data-stream-markdown="alert"]')
+    const target = dialog || options.getContainer?.() || parentEl.value
     if (target instanceof HTMLElement && !isElementInDocumentBody(target))
       return 'body'
     return target || 'body'

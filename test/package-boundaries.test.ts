@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -28,6 +28,25 @@ const optionalDependencies = [
 ]
 
 describe('main package boundaries', () => {
+  it('inlines the VueUse focus wrapper and keeps the focus engine external', async () => {
+    const manifest = JSON.parse(
+      await readFile(`${vuePackageDir}package.json`, 'utf8'),
+    ) as { dependencies: Record<string, string> }
+    expect(manifest.dependencies).not.toHaveProperty('@vueuse/integrations')
+    expect(manifest.dependencies).toHaveProperty('focus-trap')
+
+    const files = await readdir(`${vuePackageDir}dist`)
+    const output = (await Promise.all(files
+      .filter(file => /\.(?:[cm]?js|d\.[cm]?ts)$/.test(file))
+      .map(file => readFile(`${vuePackageDir}dist/${file}`, 'utf8')))).join('\n')
+    const imports = [
+      ...output.matchAll(/(?:from\s*|import\s*\(\s*)(['"])([^'"]+)\1/g),
+    ]
+      .map(match => match[2]!)
+    expect(imports.some(name => name === '@vueuse/integrations' || name.startsWith('@vueuse/integrations/'))).toBe(false)
+    expect(imports).toContain('focus-trap')
+  })
+
   it('does not depend on optional extension packages', async () => {
     const manifest = JSON.parse(
       await readFile(`${vuePackageDir}package.json`, 'utf8'),
