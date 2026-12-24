@@ -335,6 +335,28 @@ describe('markmend parser', () => {
     expect(JSON.stringify(document.nodes)).toContain('Visible')
   })
 
+  it.each(['[Show](', '![Show]('])('keeps a single node while streaming a parenthesized destination (%s)', async (prefix) => {
+    const engine = createMarkmendParser()
+    const url = 'https://en.wikipedia.org/wiki/List_of_The_Office_(American_TV_series)_episodes'
+    const tag = prefix.startsWith('!')
+      ? 'img'
+      : 'a'
+    for (let length = 0; length <= url.length; length++) {
+      const source = prefix + url.slice(0, length)
+      const { document, completion } = await engine.parse(source, 'streaming')
+      expect(completion, source).toEqual({ type: 'link', phase: 'destination' })
+      const children = document.nodes[0]?.slice(2)
+      expect(children, source).toHaveLength(1)
+      expect(children?.[0]?.[0], source).toBe(tag)
+    }
+
+    const source = `${prefix}${url})`
+    const streamed = await engine.parse(source, 'streaming')
+    const settled = await engine.parse(source, 'static')
+    expect(streamed.completion).toBeUndefined()
+    expect(streamed.document.nodes[0]?.slice(2)).toEqual(settled.document.nodes[0]?.slice(2))
+  })
+
   it.each(['，继续阅读', ' more'])('preserves text streaming after a bold URL (%s)', async (tail) => {
     const engine = createMarkmendParser()
     const url = 'https://example.com/'

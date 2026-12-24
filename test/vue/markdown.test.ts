@@ -931,6 +931,31 @@ describe('stream markdown', () => {
     wrapper.unmount()
   })
 
+  it('keeps the same link and spinner until the outer parenthesis arrives', async () => {
+    const start = '[Java](https://en.wikipedia.org/wiki/Java_'
+    const wrapper = mount(Markdown, {
+      props: { content: start, mode: 'streaming' },
+    })
+    const testWrapper = wrapper as unknown as MarkdownTestWrapper
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    const link = wrapper.get('[data-stream-markdown="link"]').element
+    for (const tail of [
+      '(',
+      '(programming',
+      '(programming_language)',
+      '(programming_language))',
+    ]) {
+      await testWrapper.setProps({ content: start + tail })
+      await flushPromises()
+      expect(wrapper.text()).toBe('Java')
+      expect(wrapper.get('[data-stream-markdown="link"]').element).toBe(link)
+      expect(wrapper.find('[data-stream-markdown="spin"]').exists()).toBe(!tail.endsWith('))'))
+    }
+    wrapper.unmount()
+  })
+
   it('keeps the caret while the link label is incomplete', async () => {
     const wrapper = mount(Markdown, {
       props: {

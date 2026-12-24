@@ -146,6 +146,24 @@ describe('completeMarkdownResult', () => {
     })
   })
 
+  it.each([
+    ['[Java](https://en.wikipedia.org/wiki/Java_(programming', '))'],
+    ['[Java](https://en.wikipedia.org/wiki/Java_(programming_language)', ')'],
+    ['![Photo](images/a(b(c)_small', '))'],
+    ['[Link](url\\)_part', ')'],
+    ['[Link](url\\(part', ')'],
+    ['[Link](url\\', '\\)'],
+    ['[Link](url\\\\(part', '))'],
+    ['[Link](<url)part', '>)'],
+    ['[Link](url "A ) in a title', '")'],
+  ])('keeps the destination pending for %s', (input, suffix) => {
+    expect(completeMarkdownResult(input)).toEqual({
+      markdown: input + suffix,
+      completion: { type: 'link', phase: 'destination' },
+    })
+    expect(completeMarkdownResult(input + suffix).completion).toBeUndefined()
+  })
+
   it('omits a phase when the link destination has not started', () => {
     expect(completeMarkdownResult('[label')).toEqual({
       markdown: '[label]()',

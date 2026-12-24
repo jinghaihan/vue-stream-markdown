@@ -70,10 +70,13 @@ describe('isWithinLinkOrImageUrl', () => {
     expect(isWithinLinkOrImageUrl(text, position)).toBe(false)
   })
 
-  it('returns false when a paren in the URL is not preceded by ]', () => {
+  it('stays inside a link destination across nested parentheses', () => {
     const text = '[text](http://example.com/path_(with_parens'
     const position = text.indexOf('with_parens')
-    expect(isWithinLinkOrImageUrl(text, position)).toBe(false)
+    expect(isWithinLinkOrImageUrl(text, position)).toBe(true)
+    const closed = `${text})_more)`
+    expect(isWithinLinkOrImageUrl(closed, closed.indexOf('_more'))).toBe(true)
+    expect(isWithinLinkOrImageUrl(closed, closed.length)).toBe(false)
   })
 
   it('returns false when URL candidate spans a newline before the position', () => {

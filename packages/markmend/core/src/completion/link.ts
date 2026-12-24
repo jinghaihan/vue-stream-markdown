@@ -1,7 +1,8 @@
 import type { CompletionContext } from '../types'
 import { getCompletionAnalysis } from './context'
+import { linkDestinations } from './link-destination'
 import { incompleteBracketPattern, incompleteLinkTextPattern, standaloneBracketPattern } from './pattern'
-import { findLastNonEmptyLineIndex, isEscapedCharacter, removeCodeBlocks } from './utils'
+import { findLastNonEmptyLineIndex, removeCodeBlocks } from './utils'
 
 /**
  * Complete incomplete link and image syntax.
@@ -62,36 +63,12 @@ export function completeLink(content: string, context?: CompletionContext): stri
     return `${content}()`
   }
 
-  // Pattern 3: incomplete URL after ]( without a closing parenthesis.
-  // URL characters such as _, *, and ~ are intentionally left untouched.
-  if (hasTrailingIncompleteLinkUrl(lastParagraphWithoutCodeBlocks)) {
-    return `${content})`
+  for (const { end, suffix } of linkDestinations(lastParagraphWithoutCodeBlocks)) {
+    if (end === lastParagraphWithoutCodeBlocks.length)
+      return content + suffix
   }
 
   return content
-}
-
-function hasTrailingIncompleteLinkUrl(content: string): boolean {
-  const urlStart = content.lastIndexOf('](')
-  if (urlStart === -1 || content.slice(urlStart + 2).includes(')'))
-    return false
-
-  let bracketDepth = 0
-  for (let index = urlStart; index >= 0; index--) {
-    const character = content[index]
-    if (isEscapedCharacter(content, index))
-      continue
-    if (character === ']') {
-      bracketDepth += 1
-      continue
-    }
-    if (character !== '[')
-      continue
-    bracketDepth -= 1
-    if (bracketDepth === 0)
-      return true
-  }
-  return false
 }
 
 function removeTrailingStandaloneBracket(lines: string[], lineIndex: number): string[] | undefined {
