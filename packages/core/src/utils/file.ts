@@ -15,15 +15,6 @@ export function save(filename: string, content: string | Blob, mimeType: string)
     ? new Blob([prefix, content], { type: mimeType })
     : content
   const url = URL.createObjectURL(blob)
-  try {
-    downloadUrl(filename, url)
-  }
-  finally {
-    URL.revokeObjectURL(url)
-  }
-}
-
-function downloadUrl(filename: string, url: string) {
   const a = document.createElement('a')
   a.href = url
   a.download = filename
@@ -33,6 +24,7 @@ function downloadUrl(filename: string, url: string) {
   }
   finally {
     a.remove()
+    URL.revokeObjectURL(url)
   }
 }
 
@@ -49,19 +41,6 @@ export async function saveImage(url: string, alt?: string) {
   if (!blob.size)
     throw new Error('Empty image response')
 
-  const objectUrl = URL.createObjectURL(blob)
-  try {
-    const image = new Image()
-    image.src = objectUrl
-    await image.decode()
-    downloadUrl(getImageFilename(url, blob, alt), objectUrl)
-  }
-  finally {
-    URL.revokeObjectURL(objectUrl)
-  }
-}
-
-function getImageFilename(url: string, blob: Blob, alt?: string) {
   const urlPath = new URL(url, window.location.origin).pathname
   const originalFilename = urlPath.split('/').pop() || ''
   const extension = originalFilename.split('.').pop()
@@ -94,7 +73,7 @@ function getImageFilename(url: string, blob: Blob, alt?: string) {
     filename = `${baseName.replace(fileExtensionPattern, '')}.${fileExtension}`
   }
 
-  return filename
+  save(filename, blob, blob.type)
 }
 
 /**
