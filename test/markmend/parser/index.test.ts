@@ -410,6 +410,23 @@ describe('markmend parser', () => {
     ])
   })
 
+  it.each(['static', 'streaming'] as const)('links emails without treating package version strings as addresses in %s mode', async (mode) => {
+    const { document } = await createMarkmendParser().parse(
+      '联系 jhh19980114@gmail.com，然后下载 vue-stream-markdown@1.0.3 重试',
+      mode,
+    )
+
+    expect(document.nodes[0]?.slice(2)).toEqual([
+      '联系 ',
+      [
+        'a',
+        { href: 'mailto:jhh19980114@gmail.com' },
+        'jhh19980114@gmail.com',
+      ],
+      '，然后下载 vue-stream-markdown@1.0.3 重试',
+    ])
+  })
+
   it('preserves configured literal tag content as text', async () => {
     const engine = createMarkmendParser({
       literalTagContent: ['mention'],
