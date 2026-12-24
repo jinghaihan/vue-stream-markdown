@@ -10,7 +10,7 @@ interface ExtractedTableCell {
   markdown: string
 }
 
-// Keep real images separate from lookalike Markdown text without changing TableData.
+// Keep rendered images and formulas separate from literal text without changing TableData.
 const tableMarkdownCells = new WeakMap<TableData, {
   headers: ExtractedTableCell[]
   rows: ExtractedTableCell[][]
@@ -53,8 +53,24 @@ function escapeHtmlAttribute(value: string): string {
     .replace(/\|/g, '&#124;')
 }
 
+function getMathSource(element: Element, renderer: string | null) {
+  if (renderer === 'inline-math' || renderer === 'math')
+    return element.getAttribute('data-math-source')
+
+  // Standalone KaTeX can include both MathML and visual HTML for one formula.
+  if (element.classList.contains('katex'))
+    return element.querySelector('annotation[encoding="application/x-tex"]')?.textContent
+}
+
+function mathToMarkdown(source: string): string {
+  // Only wrap formulas that fit within a single inline math span.
+  if (/[\r\n$]/.test(source))
+    return escapeMarkdownTableCell(source)
+  return `$${source.replace(/\|/g, '\\|')}$`
+}
+
 function extractTableCell(cell: Element): ExtractedTableCell {
-  const parts: Array<string | Element> = []
+  const parts: Array<string | ExtractedTableCell> = []
 
   function appendText(value: string): void {
     const lastIndex = parts.length - 1
@@ -74,18 +90,30 @@ function extractTableCell(cell: Element): ExtractedTableCell {
       return
 
     const element = node as Element
-    if (element.getAttribute('data-stream-markdown') === 'image-figure') {
+    const renderer = element.getAttribute('data-stream-markdown')
+    if (renderer === 'image-figure') {
       const image = element.querySelector('img')
       if (image)
         visit(image)
       return
     }
     if (element.tagName === 'IMG') {
-      parts.push(element)
+      parts.push({
+        text: element.getAttribute('alt') ?? '',
+        markdown: imageToMarkdown(element),
+      })
       return
     }
     if (element.tagName === 'BR') {
       appendText('\n')
+      return
+    }
+    const source = getMathSource(element, renderer)
+    if (source) {
+      parts.push({
+        text: source,
+        markdown: mathToMarkdown(source),
+      })
       return
     }
     for (const child of element.childNodes)
@@ -104,10 +132,10 @@ function extractTableCell(cell: Element): ExtractedTableCell {
   return {
     text: parts.map(part => typeof part === 'string'
       ? part
-      : part.getAttribute('alt') ?? '').join('').trim(),
+      : part.text).join('').trim(),
     markdown: parts.map(part => typeof part === 'string'
       ? escapeMarkdownTableCell(part)
-      : imageToMarkdown(part)).join('').trim(),
+      : part.markdown).join('').trim(),
   }
 }
 

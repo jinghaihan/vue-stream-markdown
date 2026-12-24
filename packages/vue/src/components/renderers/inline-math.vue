@@ -31,5 +31,9 @@ const ErrorComponent = computed(() => extensions.value?.math?.errorComponent ?? 
     variant="katex"
     :message="errorMessage"
   />
-  <span v-else data-stream-markdown="inline-math" v-html="html" />
+  <span
+    v-else data-stream-markdown="inline-math"
+    :data-math-source="node.value"
+    v-html="html"
+  />
 </template>

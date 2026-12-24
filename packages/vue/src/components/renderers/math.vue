@@ -33,6 +33,7 @@ const ErrorComponent = computed(() => extensions.value?.math?.errorComponent ?? 
   />
   <div
     v-else data-stream-markdown="math"
+    :data-math-source="node.value"
     class="my-4 text-center"
     v-html="html"
   />
