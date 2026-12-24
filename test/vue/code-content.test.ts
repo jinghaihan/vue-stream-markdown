@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import type { CodeExtension, CodeHighlightResult } from '@stream-markdown/core'
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import { h, ref } from 'vue'
+import { Markdown } from 'vue-stream-markdown'
 import CodeContent from '../../packages/vue/src/components/renderers/code/content.vue'
 
 function createTokens(htmlStyle?: Record<string, string>) {
@@ -76,6 +79,84 @@ describe('code content', () => {
     expect(pre.style.getPropertyValue('--stream-markdown-line-number-width')).toBe(after)
     await wrapper.setProps({ showLineNumbers: false } as never)
     expect(pre.style.getPropertyValue('--stream-markdown-line-number-width')).toBe('')
+    wrapper.unmount()
+  })
+})
+
+function mountStreamingCode() {
+  const pending: ((color: string) => void)[] = []
+  const extension: CodeExtension = {
+    preload: () => {},
+    dispose: () => {},
+    highlight: ({ code }) => new Promise<CodeHighlightResult>((resolve) => {
+      pending.push(color => resolve({
+        tokens: code.split('\n').map(content => [
+          {
+            content,
+            htmlStyle: { color },
+          },
+        ]),
+      }))
+    }),
+  }
+  const content = ref('')
+  const wrapper = mount(() => h(Markdown, {
+    content: content.value,
+    extensions: { code: extension },
+    mode: 'streaming',
+    controls: false,
+  }))
+  const update = async (code: string, language = 'ts') => {
+    content.value = `~~~${language}\n${code}`
+    await vi.dynamicImportSettled()
+    await flushPromises()
+  }
+  const lines = () => wrapper.findAll('[data-stream-markdown="code-line"]').map(line => line.element.textContent)
+  return { wrapper, update, pending, lines }
+}
+
+describe('streaming code highlighting', () => {
+  it('shows appended text immediately and keeps existing colors while highlights arrive out of order', async () => {
+    const { wrapper, update, pending, lines } = mountStreamingCode()
+    await update('const a')
+    expect(lines()).toEqual(['const a'])
+    pending[0]!('red')
+    await flushPromises()
+    const first = wrapper.get('pre code span').element as HTMLElement
+
+    await update('const a = 1')
+    expect(lines()).toEqual(['const a = 1'])
+    await update('const a = 1\n\n  const b = 2')
+    const expected = ['const a = 1', '', '  const b = 2']
+    expect(lines()).toEqual(expected)
+    expect(wrapper.get('pre code span').element).toBe(first)
+    expect(first.style.color).toBe('red')
+    expect(wrapper.findAll('pre code span').at(-1)?.attributes('style') ?? '').not.toContain('red')
+
+    pending[2]!('green')
+    await flushPromises()
+    pending[1]!('blue')
+    await flushPromises()
+    expect(lines()).toEqual(expected)
+    expect(first.style.color).toBe('green')
+    wrapper.unmount()
+  })
+
+  it.each<[string, string, string]>([
+    ['replacement', 'return 1', 'ts'],
+    ['truncation', 'const', 'ts'],
+    ['language change', 'const a = 1', 'js'],
+  ])('shows plain code on %s until its own highlight is ready', async (_, code, language) => {
+    const { wrapper, update, pending, lines } = mountStreamingCode()
+    await update('const a')
+    pending[0]!('red')
+    await flushPromises()
+    await update(code, language)
+    expect(lines()).toEqual([code])
+    expect(wrapper.find('[data-stream-markdown="shiki"]').exists()).toBe(false)
+    pending[1]!('green')
+    await flushPromises()
+    expect(wrapper.find('[data-stream-markdown="shiki"]').exists()).toBe(true)
     wrapper.unmount()
   })
 })
