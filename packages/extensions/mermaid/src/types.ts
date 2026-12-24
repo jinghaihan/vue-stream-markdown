@@ -28,5 +28,5 @@ export interface MermaidRuntime {
   load: () => Promise<void>
   dispose: () => void
   parse: (code: string) => Promise<MermaidParseResult>
-  render: (code: string) => Promise<MermaidRenderResult>
+  render: (code: string, isDark?: boolean) => Promise<MermaidRenderResult>
 }

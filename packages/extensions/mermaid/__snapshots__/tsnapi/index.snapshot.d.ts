@@ -23,7 +23,7 @@ export interface MermaidRuntime {
   load: () => Promise<void>;
   dispose: () => void;
   parse: (_: string) => Promise<MermaidParseResult>;
-  render: (_: string) => Promise<MermaidRenderResult>;
+  render: (_: string, _?: boolean) => Promise<MermaidRenderResult>;
 }
 export interface MermaidRuntimeOptions {
   theme?: MaybeGetter<[string, string] | undefined>;
