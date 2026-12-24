@@ -2,7 +2,7 @@ import type { CompletionContext } from '../types'
 import { getCompletionAnalysis } from './context'
 import {
   incompleteTaskListPattern,
-  indentedStandaloneDashPattern,
+  indentedListMarkerPattern,
   orderedListItemPattern,
   quoteIncompleteTaskListPattern,
 } from './pattern'
@@ -82,11 +82,11 @@ export function completeTaskList(content: string, context?: CompletionContext): 
   if (previousLine === undefined)
     return content
 
-  return stabilizeSetextUnderline(content, previousLine, lastLine)
+  return stabilizeTrailingMarker(content, previousLine, lastLine)
 }
 
-function stabilizeSetextUnderline(content: string, previousLine: string, lastLine: string): string {
-  // Only lines at the same quote depth can form a Setext heading.
+function stabilizeTrailingMarker(content: string, previousLine: string, lastLine: string): string {
+  // Compare the two lines only when they share the same quote depth.
   let markerLine = lastLine
   while (quoteMarkerPattern.test(markerLine)) {
     if (!quoteMarkerPattern.test(previousLine))
@@ -101,12 +101,13 @@ function stabilizeSetextUnderline(content: string, previousLine: string, lastLin
     return content
 
   const followsListItem = isListItem(previousLine)
-  if (followsListItem && indentedStandaloneDashPattern.test(markerLine)) {
-    // A nested bare dash is ambiguous to Markdown parsers: while it has no
-    // item content, Comark can interpret it as a Setext underline for the
-    // parent list item's text. Hide this transient line until its content
-    // arrives so the parent item does not change shape mid-stream.
-    return content.slice(0, content.lastIndexOf('\n'))
+  if (followsListItem && indentedListMarkerPattern.test(markerLine)) {
+    // Until the child has text, Comark can attach its marker to the parent
+    // as literal text or treat a dash as a Setext underline.
+    const parentIndent = previousLine.length - previousLine.trimStart().length
+    const markerIndent = markerLine.length - markerLine.trimStart().length
+    if (markerIndent > parentIndent)
+      return content.slice(0, content.lastIndexOf('\n'))
   }
 
   if (!followsListItem && isPartialSetextUnderline(markerLine)) {

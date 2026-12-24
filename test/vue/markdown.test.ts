@@ -430,7 +430,7 @@ describe('stream markdown', () => {
     wrapper.unmount()
   })
 
-  it('preserves list item text when a nested list starts streaming', async () => {
+  it.each(['-', '*', '+', '1.', '1)'])('preserves parent text while streaming a nested %s item', async (marker) => {
     const parent = '- Stable blocks are reused as the tail grows\n- Only unfinished content keeps changing'
     const wrapper = mount(Markdown, {
       props: {
@@ -447,11 +447,21 @@ describe('stream markdown', () => {
     const text = findOnlyText()
     expect(text.element.parentElement?.tagName).toBe('P')
 
-    await testWrapper.setProps({ content: `${parent}\n  - t` })
+    const partial = `${parent}\n  ${marker} `
+    await testWrapper.setProps({ content: partial })
     await flushPromises()
 
     expect(findOnlyText().element).toBe(text.element)
-    expect(wrapper.findAll('ul')).toHaveLength(2)
+    expect(wrapper.findAll('li').map(item => item.text())).toEqual([
+      'Stable blocks are reused as the tail grows',
+      'Only unfinished content keeps changing',
+    ])
+
+    await testWrapper.setProps({ content: `${partial}Child` })
+    await flushPromises()
+
+    expect(findOnlyText().element).toBe(text.element)
+    expect(wrapper.get('li li [data-stream-markdown="text"]').text()).toBe('Child')
     wrapper.unmount()
   })
 
