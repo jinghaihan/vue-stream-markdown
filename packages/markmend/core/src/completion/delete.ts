@@ -3,8 +3,6 @@ import type { TextRange } from './utils'
 import { getCompletionAnalysis } from './context'
 import { doubleTildePattern } from './pattern'
 import {
-  findClosedCodeBlockRanges,
-  findInlineCodeRanges,
   hideBareFormattingMarker,
   isEscapedCharacter,
   isPositionInRanges,
@@ -64,18 +62,17 @@ export function completeDelete(
   const {
     content: lastParagraph,
     inlineCodeRanges,
-    startIndex: paragraphStartIndex,
   } = paragraph
   if (paragraph.isFullyCodeBlock)
     return content
 
-  const markerAnalysis = analyzeTildeMarkers(lastParagraph, inlineCodeRanges)
+  const markerAnalysis = analyzeTildeMarkers(lastParagraph, inlineCodeRanges, paragraph.codeBlockRanges)
 
   // Count ~~ in the last paragraph only (excluding code blocks and URLs)
   const count = markerAnalysis.pairCount
 
   // If ends with single ~, we need to check if it should be completed to ~~
-  const trailingSingleTildeResult = completeTrailingSingleTilde(content, paragraphStartIndex)
+  const trailingSingleTildeResult = completeTrailingSingleTilde(content, markerAnalysis)
   if (trailingSingleTildeResult !== undefined)
     return trailingSingleTildeResult
 
@@ -107,16 +104,11 @@ export function completeDelete(
   return content
 }
 
-function completeTrailingSingleTilde(content: string, paragraphStartIndex: number): string | undefined {
+function completeTrailingSingleTilde(content: string, markerAnalysis: TildeMarkerAnalysis): string | undefined {
   if (!content.endsWith('~') || content.endsWith('~~') || isEscapedCharacter(content, content.length - 1))
     return undefined
 
-  const contentWithoutLastTilde = content.slice(0, -1)
-  const lastParagraph = contentWithoutLastTilde.split('\n').slice(paragraphStartIndex).join('\n')
-  const ranges = findClosedCodeBlockRanges(lastParagraph)
-  const inlineRanges = findInlineCodeRanges(lastParagraph, ranges)
-  const markerAnalysis = analyzeTildeMarkers(lastParagraph, inlineRanges)
-  const { countingContent: withoutUrls } = markerAnalysis
+  const withoutUrls = markerAnalysis.countingContent.slice(0, -1)
   const count = markerAnalysis.pairCount
 
   const lastTildePos = withoutUrls.lastIndexOf('~~')
@@ -132,10 +124,11 @@ function completeTrailingSingleTilde(content: string, paragraphStartIndex: numbe
 function analyzeTildeMarkers(
   content: string,
   inlineCodeRanges: TextRange[],
+  codeBlockRanges: TextRange[],
 ): TildeMarkerAnalysis {
   const withoutInlineCode = maskInlineCodeMarkdownMarkers(content, inlineCodeRanges)
   const maskedEscapedContent = maskEscapedMarkdownMarkers(withoutInlineCode, '~')
-  const withoutCodeBlocks = removeCodeBlocks(maskedEscapedContent)
+  const withoutCodeBlocks = removeCodeBlocks(maskedEscapedContent, codeBlockRanges)
   const countingContent = maskStandaloneUrls(removeUrlsFromText(withoutCodeBlocks))
 
   return {
@@ -151,17 +144,10 @@ function findLastTildePosition(
   maskedEscapedTildes: string,
   codeBlockRanges: TextRange[],
 ): number {
-  let inCodeBlock = false
   let lastTildePos = -1
 
   for (let index = 0; index < paragraph.length - 1; index += 1) {
-    if (paragraph.startsWith('```', index)) {
-      inCodeBlock = !inCodeBlock
-      index += 2
-      continue
-    }
-
-    if (inCodeBlock || !paragraph.startsWith('~~', index))
+    if (!paragraph.startsWith('~~', index))
       continue
 
     if (isPositionInRanges(index, codeBlockRanges)

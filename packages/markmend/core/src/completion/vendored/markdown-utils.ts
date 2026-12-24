@@ -14,7 +14,7 @@ export function normalizeLaTeX(content: string) {
     return content
 
   const { ranges, unclosedFence } = analyzeCodeFences(content)
-  if (unclosedFence?.marker.startsWith('~'))
+  if (unclosedFence)
     ranges.push({ start: unclosedFence.start, end: content.length })
 
   const codeBlocks: string[] = []

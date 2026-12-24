@@ -185,7 +185,7 @@ describe('code block range helpers', () => {
   })
 
   it('finds inline code ranges outside fenced code blocks', () => {
-    const ranges = findInlineCodeRanges('a `x` ```js\n`skip`\n``` b `y`')
+    const ranges = findInlineCodeRanges('a `x`\n```js\n`skip`\n```\nb `y`')
     expect(ranges).toEqual([
       { start: 2, end: 5 },
       { start: 25, end: 28 },

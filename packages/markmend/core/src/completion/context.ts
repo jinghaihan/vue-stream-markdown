@@ -34,6 +34,7 @@ export interface CompletionParagraphAnalysis {
 }
 
 export interface CompletionAnalysis {
+  codeFences: CodeFenceScan
   codeBlockRanges: TextRange[]
   content: string
   hasUnclosedCodeBlock: boolean
@@ -148,8 +149,6 @@ class CachedParagraphAnalysis extends CachedCodeBlockAnalysis implements Complet
 
 class CachedCompletionAnalysis extends CachedCodeBlockAnalysis implements CompletionAnalysis {
   private cachedCodeFences?: CodeFenceScan
-  private cachedCodeBlockRanges?: TextRange[]
-  private cachedHasUnclosedCodeBlock?: boolean
   private cachedInlineCodeRanges?: TextRange[]
   private cachedLines?: string[]
   private defaultParagraph?: CompletionParagraphAnalysis
@@ -159,16 +158,17 @@ class CachedCompletionAnalysis extends CachedCodeBlockAnalysis implements Comple
     super()
   }
 
-  get codeBlockRanges(): TextRange[] {
+  get codeFences(): CodeFenceScan {
     this.cachedCodeFences ??= analyzeCodeFences(this.content)
-    this.cachedCodeBlockRanges ??= this.cachedCodeFences.ranges
-    return this.cachedCodeBlockRanges
+    return this.cachedCodeFences
+  }
+
+  get codeBlockRanges(): TextRange[] {
+    return this.codeFences.ranges
   }
 
   get hasUnclosedCodeBlock(): boolean {
-    this.cachedCodeFences ??= analyzeCodeFences(this.content)
-    this.cachedHasUnclosedCodeBlock = this.cachedCodeFences.markers.length % 2 === 1
-    return this.cachedHasUnclosedCodeBlock
+    return this.codeFences.unclosedFence !== undefined
   }
 
   get inlineCodeRanges(): TextRange[] {
