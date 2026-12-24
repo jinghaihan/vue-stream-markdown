@@ -9,11 +9,25 @@ describe('completeTaskList', () => {
     })
   }
 
-  it('eats an indented bare dash inside a streaming list item', () => {
-    const parent = '- Stable blocks are reused as the tail grows\n- Only unfinished content keeps changing'
+  it.each(['-', '*', '+', '1.', '1)', '01.'])('hides an empty nested %s until its text arrives', (marker) => {
+    for (const quote of ['', '> ', '> > ']) {
+      const parent = `${quote}1. Parent`
+      const partial = `${parent}\n${quote}   ${marker}`
+      expect(completeTaskList(partial)).toBe(parent)
+      expect(completeTaskList(`${partial} `)).toBe(parent)
+      expect(completeTaskList(`${partial} Child`)).toBe(`${partial} Child`)
+    }
+  })
 
-    expect(completeTaskList(`${parent}\n  -`)).toBe(parent)
-    expect(completeTaskList(`${parent}\n  - `)).toBe(parent)
-    expect(completeTaskList(`${parent}\n  - t`)).toBe(`${parent}\n  - t`)
+  it.each([
+    '- Parent\n*',
+    '  * First\n  *',
+    '- Parent\n  2.',
+    '- Parent\n  1.5',
+    '- Parent\n  ***',
+    '> - Parent\n  +',
+    '```md\n- Parent\n  *',
+  ])('keeps siblings and non-list content intact: %s', (input) => {
+    expect(completeTaskList(input)).toBe(input)
   })
 })
