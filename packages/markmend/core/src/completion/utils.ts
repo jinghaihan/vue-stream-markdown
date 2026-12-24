@@ -9,11 +9,12 @@ import {
   leadingSpacesPattern,
   linkImagePattern,
   linkImageUrlSuffixPattern,
-  standaloneUrlPattern,
   thematicBreakMarkerPattern,
   thematicBreakPattern,
   trailingWhitespacePattern,
   unicodeWordCharacterPattern,
+  urlClosingMarkerPattern,
+  urlOrMarkerPattern,
   whitespaceCharacterPattern,
   whitespaceSequencePattern,
 } from './pattern'
@@ -808,6 +809,34 @@ export function isWithinHtmlTag(text: string, position: number): boolean {
   return inHtmlTag
 }
 
+/** Mask bare URLs before intraword delimiters become spaces. Preserve source offsets. */
+export function maskStandaloneUrls(text: string): string {
+  if (!text.includes('://'))
+    return text
+
+  const openMarkers = new Set<string>()
+  return text.replace(urlOrMarkerPattern, (match, marker: string | undefined, offset: number) => {
+    if (marker) {
+      if (isEscapedCharacter(text, offset))
+        return marker
+      if (openMarkers.has(marker))
+        openMarkers.delete(marker)
+      else
+        openMarkers.add(marker)
+      return marker
+    }
+
+    if (text[offset - 1] === '<' || text.endsWith('](', offset))
+      return match
+
+    // A trailing delimiter belongs to Markdown only if it closes an earlier one.
+    const suffix = match.match(urlClosingMarkerPattern)
+    if (suffix?.[1] && openMarkers.delete(suffix[1]))
+      return 'x'.repeat(match.length - suffix[0].length) + suffix[0]
+    return 'x'.repeat(match.length)
+  })
+}
+
 /**
  * Remove link/image URLs and HTML tag content from text
  * This is used to exclude URL content from markdown syntax counting
@@ -839,10 +868,6 @@ export function removeUrlsFromText(text: string): string {
       return match.replace(incompleteLinkImageUrlSuffixPattern, '](')
     })
   }
-
-  // Remove standalone URLs as their path/query may contain Markdown markers.
-  if (result.includes('://'))
-    result = result.replace(standaloneUrlPattern, '')
 
   return result
 }

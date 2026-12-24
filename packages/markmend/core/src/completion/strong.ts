@@ -242,9 +242,9 @@ function prepareTrailingStrongMarker(
 
 function applyStrongFixPlan(plan: StrongFixPlan, options: CompletionContext | undefined): string {
   if (plan.needsAsteriskRemoval)
-    return removeTrailingAsterisk(plan.content)
+    return removeTrailingStrongMarker(plan.content, '**')
   if (plan.needsUnderscoreRemoval)
-    return removeTrailingUnderscore(plan.content, plan.analysis)
+    return removeTrailingStrongMarker(plan.content, '__')
   if (plan.needsAsteriskCompletion && plan.needsUnderscoreCompletion)
     return appendBothStrongMarkers(plan.content, plan.markerText)
   if (plan.needsAsteriskCompletion)
@@ -254,21 +254,13 @@ function applyStrongFixPlan(plan: StrongFixPlan, options: CompletionContext | un
   return plan.content
 }
 
-function removeTrailingAsterisk(content: string): string {
-  let result = content.slice(0, -2).trimEnd()
-  if (trailingStandaloneDashWithNewlinesPattern.test(result))
-    result = result.replace(trailingStandaloneDashWithNewlinesPattern, '$1')
-  return result
-}
+function removeTrailingStrongMarker(content: string, marker: '**' | '__'): string {
+  const trimmed = content.trimEnd()
+  if (!trimmed.endsWith(marker))
+    return content
 
-function removeTrailingUnderscore(content: string, analysis: CompletionAnalysis): string {
-  const paragraph = analysis.getLastParagraph()
-  const markerPosition = paragraph.content.lastIndexOf('__')
-  const absolutePosition = paragraph.startOffset + markerPosition
-  let result = content.substring(0, absolutePosition).trimEnd()
-  if (trailingStandaloneDashWithNewlinesPattern.test(result))
-    result = result.replace(trailingStandaloneDashWithNewlinesPattern, '$1')
-  return result
+  const result = trimmed.slice(0, -marker.length).trimEnd()
+  return result.replace(trailingStandaloneDashWithNewlinesPattern, '$1')
 }
 
 function appendBothStrongMarkers(content: string, markerText: string): string {

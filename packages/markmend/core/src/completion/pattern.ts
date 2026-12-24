@@ -57,11 +57,10 @@ export const linkImageUrlSuffixPattern = /\]\([^)]*\)/
  */
 export const incompleteLinkImageUrlPattern = /!?\[[^\]]*\]\([^)]*$/g
 export const incompleteLinkImageUrlSuffixPattern = /\]\([^)]*$/
-/**
- * Match standalone URL (not part of markdown link syntax)
- * Matches http:// or https:// URLs that are not part of ](url) pattern
- */
-export const standaloneUrlPattern = /https?:\/\/[^\s<>)]+/gi
+
+/** Scan markers and URLs together so a URL's own delimiters do not open formatting. */
+export const urlOrMarkerPattern = /https?:\/\/[^\s<>)，。！？；：、“”‘’（）《》【】「」『』]+|(\*{1,3}|_{1,3}|~~)/gi
+export const urlClosingMarkerPattern = /(\*{1,3}|_{1,3}|~~)[.,!?;:'"\]]*$/
 export const htmlTagPattern = /<[^>]*>/g
 export const htmlCommentStartPattern = /^<!--[\s\S]*$/
 export const htmlDoctypePattern = /^<![A-Z][^>]*$/i

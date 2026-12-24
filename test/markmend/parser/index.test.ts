@@ -319,6 +319,18 @@ describe('markmend parser', () => {
     expect(JSON.stringify(document.nodes)).toContain('Visible')
   })
 
+  it.each(['，继续阅读', ' more'])('preserves text streaming after a bold URL (%s)', async (tail) => {
+    const engine = createMarkmendParser()
+    const url = 'https://example.com/'
+    for (let length = 0; length <= tail.length; length++) {
+      const source = `**${url}**${tail.slice(0, length)}`.trimEnd()
+      const streamed = await engine.parse(source, 'streaming')
+      const settled = await createMarkmendParser().parse(source, 'static')
+      expect(streamed.completion).toBeUndefined()
+      expect(streamed.document.nodes[0]?.slice(2)).toEqual(settled.document.nodes[0]?.slice(2))
+    }
+  })
+
   it.each(['static', 'streaming'] as const)('uses Comark default link detection with CJK punctuation in %s mode', async (mode) => {
     const { document } = await createMarkmendParser().parse(
       '访问 www.example.com/path。然后打开 https://example.com/path，再看 [链接](https://example.com/a。b)',
