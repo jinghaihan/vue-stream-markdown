@@ -26,24 +26,53 @@ const { languageCodeOptions, showLineNumbers: showConfiguredLineNumbers } = useC
 const showLineNumbers = computed(() => showConfiguredLineNumbers.value && !model.value.noLineNumbers)
 const virtualScroll = computed(() => languageCodeOptions.value?.virtualScroll ?? codeOptions.value?.virtualScroll ?? false)
 
-const highlighted = shallowRef<CodeHighlightResult>()
+const highlighted = shallowRef<{ code: string, result: CodeHighlightResult }>()
 let highlightRequest = 0
 
-const tokens = computed(() => highlighted.value)
+const tokens = computed<CodeHighlightResult | undefined>(() => {
+  const previous = highlighted.value
+  if (!previous)
+    return
+
+  const { code: prefix, result } = previous
+  if (code.value === prefix)
+    return result
+
+  // Keep the highlighted prefix and render the pending suffix as plain text.
+  const lastLine = result.tokens.at(-1)
+  if (!lastLine || !code.value.startsWith(prefix))
+    return
+
+  const [tail, ...lines] = code.value.slice(prefix.length).split('\n')
+  const rows = result.tokens.slice()
+  if (tail) {
+    rows[rows.length - 1] = [
+      ...lastLine,
+      { content: tail },
+    ]
+  }
+  for (const content of lines) {
+    rows.push([
+      { content },
+    ])
+  }
+
+  return { ...result, tokens: rows }
+})
 
 watch(
-  () => [
-    code.value,
-    lang.value,
-    extensions.value?.code,
-    isDark.value,
-  ] as const,
-  async ([currentCode, currentLanguage, extension, currentIsDark]) => {
+  [
+    code,
+    lang,
+    () => extensions.value?.code,
+    isDark,
+  ],
+  async ([currentCode, currentLanguage, extension, currentIsDark], [, oldLanguage, oldExtension, oldIsDark]) => {
     const request = ++highlightRequest
-    if (!extension) {
+    if (extension !== oldExtension || currentLanguage !== oldLanguage || currentIsDark !== oldIsDark)
       highlighted.value = undefined
+    if (!extension)
       return
-    }
 
     const result = await extension.highlight({
       code: currentCode,
@@ -51,7 +80,7 @@ watch(
       language: currentLanguage,
     })
     if (request === highlightRequest)
-      highlighted.value = result
+      highlighted.value = { code: currentCode, result }
   },
   { immediate: true },
 )

@@ -274,7 +274,7 @@ describe('virtual code blocks', () => {
     wrapper.unmount()
   })
 
-  it('keeps following when asynchronous highlighting updates the rendered height later', async () => {
+  it('follows appended lines before highlighting finishes and stays pinned after a late resize', async () => {
     const observers: { callback: ResizeObserverCallback, targets: Set<Element> }[] = []
     vi.stubGlobal('ResizeObserver', class {
       entry: typeof observers[number]
@@ -323,15 +323,23 @@ describe('virtual code blocks', () => {
       await settle()
     }
     const update = wrapper as unknown as { setProps: (props: { content: string }) => Promise<void> }
+    const previousBottom = viewport.scrollTop
     const addition = Array.from({ length: 50 }, (_, index) => `new line ${index}`).join('\n')
     await update.setProps({
       content: markdown(`${source}\n${addition}`),
     })
     await settle()
-    const previousBottom = viewport.scrollTop
+    expect(viewport.scrollTop).toBeGreaterThan(previousBottom)
+    expect(wrapper.findAll(rows).at(-1)?.text()).toBe('new line 49')
+    const pendingBottom = viewport.scrollTop
     pending.shift()!()
     await settle()
-    expect(viewport.scrollHeight - viewport.clientHeight).toBeGreaterThan(previousBottom)
+    expect(viewport.scrollTop).toBe(pendingBottom)
+
+    const notice = document.createElement('p')
+    notice.setAttribute('data-display-notice', '')
+    viewport.firstElementChild!.append(notice)
+    expect(viewport.scrollHeight - viewport.clientHeight).toBeGreaterThan(pendingBottom)
     // Browsers may deliver the earlier programmatic scroll event after layout changes.
     viewport.dispatchEvent(new Event('scroll'))
     await resizeBody()
