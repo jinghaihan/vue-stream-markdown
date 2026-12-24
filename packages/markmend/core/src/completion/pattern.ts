@@ -44,22 +44,10 @@ export const quoteIncompleteTaskListPattern = /^>\s*-\s*\[\s*$/
  */
 export const trailingStandaloneDashWithNewlinesPattern = /(\n\n?)-[ \t]*$/
 
-/**
- * URL patterns - used to exclude URL content from markdown syntax counting
- * Match link/image URL: [text](url) or ![alt](url)
- * This matches the entire link/image syntax including the URL part
- */
-export const linkImagePattern = /!?\[[^\]]*\]\([^)]*\)/g
-export const linkImageUrlSuffixPattern = /\]\([^)]*\)/
-/**
- * Match incomplete link/image URL: [text](url or ![alt](url
- * This matches incomplete links/images where the URL is not closed
- */
-export const incompleteLinkImageUrlPattern = /!?\[[^\]]*\]\([^)]*$/g
-export const incompleteLinkImageUrlSuffixPattern = /\]\([^)]*$/
+export const destinationSuffixPattern = /^\\?[>"']?\)+$/
 
 /** Scan markers and URLs together so a URL's own delimiters do not open formatting. */
-export const urlOrMarkerPattern = /https?:\/\/[^\s<>)，。！？；：、“”‘’（）《》【】「」『』]+|(\*{1,3}|_{1,3}|~~)/gi
+export const urlOrMarkerPattern = /https?:\/\/[^\s<>，。！？；：、“”‘’（）《》【】「」『』]+|(\*{1,3}|_{1,3}|~~)/gi
 export const urlClosingMarkerPattern = /(\*{1,3}|_{1,3}|~~)[.,!?;:'"\]]*$/
 export const htmlTagPattern = /<[^>]*>/g
 export const htmlCommentStartPattern = /^<!--[\s\S]*$/

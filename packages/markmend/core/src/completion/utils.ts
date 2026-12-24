@@ -1,14 +1,11 @@
 import type { CompletionContext } from '../types'
+import { linkDestinations, scanDestination } from './link-destination'
 import {
   horizontalWhitespaceGlobalPattern,
   htmlTagInitialPattern,
   htmlTagNameInitialPattern,
   htmlTagPattern,
-  incompleteLinkImageUrlPattern,
-  incompleteLinkImageUrlSuffixPattern,
   leadingSpacesPattern,
-  linkImagePattern,
-  linkImageUrlSuffixPattern,
   thematicBreakMarkerPattern,
   thematicBreakPattern,
   trailingWhitespacePattern,
@@ -763,20 +760,12 @@ export function isWithinLinkOrImageUrl(
   text: string,
   position: number,
 ): boolean {
-  // Search backwards from position to find if we're inside a (url) part
-  for (let i = position - 1; i >= 0; i -= 1) {
-    if (text[i] === ')') {
-      return false
-    }
-    if (text[i] === '(') {
-      // A newline between `(` and position is handled by the backward scan.
-      return i > 0 && text[i - 1] === ']'
-    }
-    if (text[i] === '\n') {
-      return false
-    }
+  for (const { start, end } of linkDestinations(text)) {
+    if (start > position)
+      break
+    if (position <= end)
+      return true
   }
-
   return false
 }
 
@@ -830,10 +819,14 @@ export function maskStandaloneUrls(text: string): string {
       return match
 
     // A trailing delimiter belongs to Markdown only if it closes an earlier one.
-    const suffix = match.match(urlClosingMarkerPattern)
-    if (suffix?.[1] && openMarkers.delete(suffix[1]))
-      return 'x'.repeat(match.length - suffix[0].length) + suffix[0]
-    return 'x'.repeat(match.length)
+    const end = match.includes(')')
+      ? scanDestination(match, 0).end
+      : match.length
+    const suffix = match.slice(0, end).match(urlClosingMarkerPattern)
+    const length = suffix?.[1] && openMarkers.delete(suffix[1])
+      ? end - suffix[0].length
+      : end
+    return 'x'.repeat(length) + match.slice(length)
   })
 }
 
@@ -851,25 +844,17 @@ export function removeUrlsFromText(text: string): string {
 
   // Remove HTML tags (including their attributes which may contain URLs)
   // This handles cases like <file url="http://example.com/path_with_underscore">
-  let result = withoutCodeBlocks.includes('<')
+  const source = withoutCodeBlocks.includes('<')
     ? withoutCodeBlocks.replace(htmlTagPattern, '')
     : withoutCodeBlocks
 
-  // Remove complete link/image URLs: [text](url) or ![alt](url)
-  // Replace the URL part with empty string, keep the [text] or ![alt] part
-  if (result.includes('](')) {
-    result = result.replace(linkImagePattern, (match) => {
-      return match.replace(linkImageUrlSuffixPattern, ']()')
-    })
-
-    // Remove incomplete link/image URLs: [text](url or ![alt](url
-    // Replace the incomplete URL part with empty string
-    result = result.replace(incompleteLinkImageUrlPattern, (match) => {
-      return match.replace(incompleteLinkImageUrlSuffixPattern, '](')
-    })
+  let result = ''
+  let offset = 0
+  for (const { start, end } of linkDestinations(source)) {
+    result += source.slice(offset, start)
+    offset = end
   }
-
-  return result
+  return result + source.slice(offset)
 }
 
 /**

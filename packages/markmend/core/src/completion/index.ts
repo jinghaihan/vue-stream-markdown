@@ -16,7 +16,7 @@ import { completeHtml } from './html'
 import { completeInlineMath } from './inline-math'
 import { completeLink } from './link'
 import { completeMath } from './math'
-import { crlfPattern } from './pattern'
+import { crlfPattern, destinationSuffixPattern } from './pattern'
 import { completeStrong } from './strong'
 import { completeTable } from './table'
 import { completeTaskList } from './task-list'
@@ -85,9 +85,8 @@ function resolveCompletionInfo(
 ): CompletionInfo {
   if (
     type === 'link'
-    && after.length === before.length + 1
     && after.startsWith(before)
-    && after.endsWith(')')
+    && destinationSuffixPattern.test(after.slice(before.length))
   ) {
     return { type, phase: 'destination' }
   }
