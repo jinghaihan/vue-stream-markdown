@@ -20,7 +20,7 @@ import {
   splitTextByWord,
   STREAM_MARKDOWN_CSS_VARIABLES,
 } from '@stream-markdown/core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 describe('core utilities', () => {
   it('splits text into word and whitespace parts with stable offsets', () => {
@@ -118,6 +118,48 @@ describe('core utilities', () => {
         animationSplit: 'char',
       },
     ])
+  })
+
+  it('keeps grapheme clusters intact and keys subsequent parts by UTF-16 offset', () => {
+    const text = '👩🏽‍💻🇨🇳e\u0301  !'
+    const parts = createTextParts(text, 'run', 'char')
+    expect(parts.map(part => part.value)).toEqual([
+      '👩🏽‍💻',
+      '🇨🇳',
+      'e\u0301',
+      '  ',
+      '!',
+    ])
+    expect(parts.map(part => part.key)).toEqual([
+      'run-0',
+      'run-7',
+      'run-11',
+      'run-13',
+      'run-15',
+    ])
+  })
+
+  it('keeps combining marks and variation selectors with the preceding CJK character in auto mode', () => {
+    const text = 'か\u3099葛\u{E0100}文 hello!'
+    expect(splitTextByAuto(text)).toEqual([
+      'か\u3099',
+      '葛\u{E0100}',
+      '文',
+      ' ',
+      'hello!',
+    ])
+    expect(splitTextByWord(text)).toEqual(['か\u3099葛\u{E0100}文', ' ', 'hello!'])
+  })
+
+  it('falls back to code points when Intl.Segmenter is unavailable', () => {
+    vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined })
+    try {
+      expect(splitTextByChar('😀e\u0301')).toEqual(['😀', 'e', '\u0301'])
+      expect(splitTextByAuto('😀中文')).toEqual(['😀', '中', '文'])
+    }
+    finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('automatically uses character splitting for CJK text', () => {

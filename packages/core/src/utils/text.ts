@@ -11,6 +11,19 @@ export interface TextPart {
 const WHITESPACE_RE = /\s/
 const CJK_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 
+// ASCII and common precomposed CJK text need no grapheme segmentation.
+// CRLF is already grouped by the whitespace handling below.
+const NEEDS_SEGMENTATION_RE = /[^\p{ASCII}\u3000-\u3029\u3041-\u3096\u30A1-\u30FF\u3400-\u9FFF\uAC00-\uD7A3\uFF01-\uFF60]/u
+let segmenter: Intl.Segmenter | undefined
+
+function graphemes(text: string): Iterable<string> {
+  if (!NEEDS_SEGMENTATION_RE.test(text) || typeof globalThis.Intl?.Segmenter !== 'function')
+    return text
+
+  segmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  return Array.from(segmenter.segment(text), part => part.segment)
+}
+
 export function splitTextByWord(text: string): string[] {
   const parts: string[] = []
   let current = ''
@@ -37,7 +50,7 @@ export function splitTextByChar(text: string): string[] {
   const parts: string[] = []
   let whitespaceBuffer = ''
 
-  for (const char of text) {
+  for (const char of graphemes(text)) {
     if (WHITESPACE_RE.test(char)) {
       whitespaceBuffer += char
       continue
@@ -62,7 +75,7 @@ export function splitTextByAuto(text: string): string[] {
   let current = ''
   let currentKind: 'word' | 'whitespace' | undefined
 
-  for (const char of text) {
+  for (const char of graphemes(text)) {
     if (CJK_RE.test(char)) {
       if (current) {
         parts.push(current)
