@@ -8,6 +8,7 @@ import {
   maskInvalidAsteriskMarkers,
   maskInvalidUnderscoreMarkers,
   maskPairedMarkerRuns,
+  maskStandaloneUrls,
   maskThematicBreakMarkers,
   removeCodeBlocks,
   removeMathBlocksFromText,
@@ -61,7 +62,8 @@ class CachedFormattingMarkerAnalysis implements FormattingMarkerAnalysis {
         this.paragraph.inlineCodeRanges,
       )
       const withoutThematicBreakMarkers = maskThematicBreakMarkers(withoutInlineCodeMarkers)
-      const withoutInvalidAsterisks = maskInvalidAsteriskMarkers(withoutThematicBreakMarkers)
+      const withoutUrls = maskStandaloneUrls(withoutThematicBreakMarkers)
+      const withoutInvalidAsterisks = maskInvalidAsteriskMarkers(withoutUrls)
       this.cachedMaskedContent = maskInvalidUnderscoreMarkers(withoutInvalidAsterisks)
     }
     return this.cachedMaskedContent

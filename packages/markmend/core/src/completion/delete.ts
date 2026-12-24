@@ -13,6 +13,7 @@ import {
   isWithinMathBlock,
   maskEscapedMarkdownMarkers,
   maskInlineCodeMarkdownMarkers,
+  maskStandaloneUrls,
   removeCodeBlocks,
   removeUrlsFromText,
 } from './utils'
@@ -135,7 +136,7 @@ function analyzeTildeMarkers(
   const withoutInlineCode = maskInlineCodeMarkdownMarkers(content, inlineCodeRanges)
   const maskedEscapedContent = maskEscapedMarkdownMarkers(withoutInlineCode, '~')
   const withoutCodeBlocks = removeCodeBlocks(maskedEscapedContent)
-  const countingContent = removeUrlsFromText(withoutCodeBlocks)
+  const countingContent = maskStandaloneUrls(removeUrlsFromText(withoutCodeBlocks))
 
   return {
     countingContent,
