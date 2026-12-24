@@ -223,6 +223,7 @@ describe('virtual code blocks', () => {
     })
     await settle()
     expect(wrapper.findAll(rows).length).toBeLessThan(40)
+    expect(wrapper.get('pre').attributes('style')).toContain('overflow-anchor: none')
     const width = wrapper.get('pre').element.style.minWidth
     expect(width).toContain('2000px')
     expect(width).toContain('var(--stream-markdown-line-number-width)')
