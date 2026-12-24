@@ -2,6 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
+import { Markdown } from 'vue-stream-markdown'
 import Image from '../../packages/vue/src/components/image.vue'
 import { useContext } from '../../packages/vue/src/composables'
 
@@ -34,6 +35,57 @@ const PassthroughButton = defineComponent({
 })
 
 describe('image component', () => {
+  it('keeps the image visible and allows retries when a download fails', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response('Forbidden', { status: 403 }))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const beforeDownload = vi.fn().mockReturnValue(true)
+    const wrapper = mount(Markdown, {
+      props: {
+        content: '![Cat](https://example.com/cat.png)',
+        mode: 'static',
+        locale: 'en-US',
+        beforeDownload,
+        uiComponents: {
+          Button: PassthroughButton,
+          Modal: PassthroughModal,
+          ZoomContainer: PassthroughZoomContainer,
+        },
+      },
+    })
+    try {
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      vi.stubGlobal('fetch', fetch)
+      const image = wrapper.get('img')
+      await image.trigger('load')
+      const button = wrapper.get('button[aria-label="Download"]')
+      await button.trigger('click')
+      await flushPromises()
+      expect(button.attributes('aria-label')).toBe('Image download failed')
+      expect(wrapper.get('img').element).toBe(image.element)
+
+      beforeDownload.mockReturnValueOnce(false)
+      await button.trigger('click')
+      await flushPromises()
+      expect(button.attributes('aria-label')).toBe('Download')
+      expect(fetch).toHaveBeenCalledOnce()
+
+      await image.trigger('click')
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      const previewButton = wrapper.get('[data-test="modal"] button[aria-label="Download"]')
+      await previewButton.trigger('click')
+      await flushPromises()
+      expect(previewButton.attributes('aria-label')).toBe('Image download failed')
+      expect(fetch).toHaveBeenCalledTimes(2)
+    }
+    finally {
+      vi.unstubAllGlobals()
+      wrapper.unmount()
+    }
+  })
+
   it('mounts the preview lazily and applies referrerPolicy to both images', async () => {
     const WrappedImage = defineComponent({
       setup() {

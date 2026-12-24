@@ -15,18 +15,53 @@ export function save(filename: string, content: string | Blob, mimeType: string)
     ? new Blob([prefix, content], { type: mimeType })
     : content
   const url = URL.createObjectURL(blob)
+  try {
+    downloadUrl(filename, url)
+  }
+  finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+function downloadUrl(filename: string, url: string) {
   const a = document.createElement('a')
   a.href = url
   a.download = filename
   document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  try {
+    a.click()
+  }
+  finally {
+    a.remove()
+  }
 }
 
 export async function saveImage(url: string, alt?: string) {
   const response = await fetch(url)
+  if (!response.ok)
+    throw new Error(`Image download failed (HTTP ${response.status})`)
+
+  const type = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+  if (type && !type.startsWith('image/') && type !== 'application/octet-stream')
+    throw new Error('Expected an image response')
+
   const blob = await response.blob()
+  if (!blob.size)
+    throw new Error('Empty image response')
+
+  const objectUrl = URL.createObjectURL(blob)
+  try {
+    const image = new Image()
+    image.src = objectUrl
+    await image.decode()
+    downloadUrl(getImageFilename(url, blob, alt), objectUrl)
+  }
+  finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
+function getImageFilename(url: string, blob: Blob, alt?: string) {
   const urlPath = new URL(url, window.location.origin).pathname
   const originalFilename = urlPath.split('/').pop() || ''
   const extension = originalFilename.split('.').pop()
@@ -59,7 +94,7 @@ export async function saveImage(url: string, alt?: string) {
     filename = `${baseName.replace(fileExtensionPattern, '')}.${fileExtension}`
   }
 
-  save(filename, blob, blob.type)
+  return filename
 }
 
 /**

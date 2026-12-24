@@ -27,6 +27,7 @@ const locale: LocaleConfig = {
   error: {
     vanilla: '错误',
     image: '图片加载失败',
+    imageDownload: '图片下载失败',
     mermaid: 'Mermaid 渲染失败',
     katex: 'Katex 渲染失败',
     harden: '已拦截',

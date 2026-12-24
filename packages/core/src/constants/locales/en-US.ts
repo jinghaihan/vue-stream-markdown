@@ -27,6 +27,7 @@ const locale: LocaleConfig = {
   error: {
     vanilla: 'Error',
     image: 'Image failed to load',
+    imageDownload: 'Image download failed',
     mermaid: 'Mermaid failed to render',
     katex: 'Katex failed to render',
     harden: 'Blocked',

@@ -25,6 +25,7 @@ export interface LocaleConfig {
   error: {
     vanilla: string
     image: string
+    imageDownload?: string
     mermaid: string
     katex: string
     harden: string
