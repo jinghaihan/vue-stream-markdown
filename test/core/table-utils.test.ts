@@ -55,6 +55,29 @@ describe('table cell text extraction', () => {
     expect(tableDataToMarkdown(data)).toContain('| Beijing | 25°C |')
   })
 
+  it('preserves mixed text and linked images while escaping table syntax', () => {
+    const table = document.createElement('table')
+    table.innerHTML = '<tbody><tr><td>See <a href="/a (b)|c"><strong>A | B</strong></a> and <a href="/home"><img alt="Logo" src="/logo.png"></a></td></tr></tbody>'
+    const data = extractTableDataFromElement(table)
+
+    expect(tableDataToMarkdown(data)).toContain('| See [A \\| B](/a%20%28b%29%7Cc) and [![Logo](/logo.png)](/home) |')
+    expect(tableDataToCSV(data)).toBe('See [A | B](/a (b)|c) and [Logo](/home)')
+  })
+
+  it('keeps autolinks, email addresses and links without usable destinations as text', () => {
+    const table = document.createElement('table')
+    table.innerHTML = `<tbody><tr>
+      <td><a href="https://example.com/">https://example.com</a></td>
+      <td><a href="mailto:me@example.com">me@example.com</a></td>
+      <td><a>Missing</a></td>
+      <td><a href="javascript:alert(1)">Blocked</a></td>
+    </tr></tbody>`
+    const data = extractTableDataFromElement(table)
+
+    expect(tableDataToTSV(data)).toBe('https://example.com\tme@example.com\tMissing\tBlocked')
+    expect(tableDataToMarkdown(data)).not.toContain('](')
+  })
+
   it('reads TeX annotations once and keeps visible text when no source is available', () => {
     const table = document.createElement('table')
     table.innerHTML = `<tbody><tr>

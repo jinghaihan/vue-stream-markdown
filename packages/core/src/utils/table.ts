@@ -1,5 +1,6 @@
 import type { CSVSeparator, TableData } from '../types'
 import { getConfigValue } from './config'
+import { transformHardenedUrl } from './harden'
 
 export type TableAlign = 'left' | 'center' | 'right'
 
@@ -10,7 +11,7 @@ interface ExtractedTableCell {
   markdown: string
 }
 
-// Keep rendered images and formulas separate from literal text without changing TableData.
+// Keep rendered Markdown separate from literal text without changing TableData.
 const tableMarkdownCells = new WeakMap<TableData, {
   headers: ExtractedTableCell[]
   rows: ExtractedTableCell[][]
@@ -32,12 +33,16 @@ export function getTableCellNodes<TNode = unknown>(
   return [cell as TNode]
 }
 
+function encodeDestination(url: string): string {
+  return url
+    .replace(/[\\\s()<>"'`|]/g, char => encodeURIComponent(char)
+      .replace(/[()']/g, punctuation => `%${punctuation.charCodeAt(0).toString(16).toUpperCase()}`))
+}
+
 function imageToMarkdown(image: Element): string {
   const alt = (image.getAttribute('alt') ?? '').replace(/[\r\n]+/g, ' ')
   const escapedAlt = escapeMarkdownTableCell(alt)
-  const src = (image.getAttribute('src') ?? '')
-    .replace(/[\\\s()<>"'`|]/g, char => encodeURIComponent(char)
-      .replace(/[()']/g, punctuation => `%${punctuation.charCodeAt(0).toString(16).toUpperCase()}`))
+  const src = encodeDestination(image.getAttribute('src') ?? '')
   // Comark keeps Markdown escapes/entities in image alt attributes verbatim.
   // Inline HTML preserves complex labels in both static and streaming mode.
   if (escapedAlt !== alt.replace(/\|/g, '\\|'))
@@ -51,6 +56,27 @@ function escapeHtmlAttribute(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/\|/g, '&#124;')
+}
+
+function extractLink(link: Element): ExtractedTableCell {
+  const label = extractTableCell(link)
+  const href = link.getAttribute('data-stream-markdown-loading') === 'true'
+    ? link.getAttribute('data-export-href')
+    : link.getAttribute('href')
+  if (!href || !transformHardenedUrl(href, { defaultOrigin: 'https://example.com' }))
+    return label
+
+  // Autolinks already display their destination, sometimes without the scheme.
+  const address = href.replace(/^mailto:/i, '').replace(/^https?:\/\/(?=www\.)/i, '')
+  if (label.text === href || label.text === address || `${label.text}/` === address)
+    return label
+
+  return {
+    text: label.text
+      ? `[${label.text}](${href})`
+      : href,
+    markdown: `[${label.markdown}](${encodeDestination(href).replace(/&/g, '\\&')})`,
+  }
 }
 
 function getMathSource(element: Element, renderer: string | null) {
@@ -91,6 +117,12 @@ function extractTableCell(cell: Element): ExtractedTableCell {
 
     const element = node as Element
     const renderer = element.getAttribute('data-stream-markdown')
+    if (renderer === 'link-favicon')
+      return
+    if (element.tagName === 'A') {
+      parts.push(extractLink(element))
+      return
+    }
     if (renderer === 'image-figure') {
       const image = element.querySelector('img')
       if (image)
@@ -120,7 +152,8 @@ function extractTableCell(cell: Element): ExtractedTableCell {
       visit(child)
   }
 
-  visit(cell)
+  for (const child of cell.childNodes)
+    visit(child)
   const first = parts[0]
   if (typeof first === 'string')
     parts[0] = first.trimStart()
