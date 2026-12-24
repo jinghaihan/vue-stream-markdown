@@ -68,6 +68,24 @@ function serializeTable(format: TableFormat) {
   return getTableContent(format, extractTableDataFromElement(table), getTableCsvSeparator(controlsConfig.value))
 }
 
+function getClipboardHtml(table: HTMLTableElement) {
+  const favicon = '[data-stream-markdown="link-favicon"]'
+  const loadingLink = 'a[data-stream-markdown-loading="true"]'
+  if (!table.querySelector(`${favicon}, ${loadingLink}`))
+    return table.outerHTML
+
+  const copy = table.cloneNode(true) as HTMLTableElement
+  for (const icon of copy.querySelectorAll(favicon))
+    icon.remove()
+  for (const link of copy.querySelectorAll(loadingLink)) {
+    if (!link.getAttribute('data-export-href'))
+      link.replaceWith(...link.childNodes)
+    else
+      link.removeAttribute('data-export-href')
+  }
+  return copy.outerHTML
+}
+
 async function copyTableContent(content: string) {
   const table = getTableElement()
   if (!table || !isClipboardItemsSupported.value || typeof ClipboardItem === 'undefined') {
@@ -79,7 +97,9 @@ async function copyTableContent(content: string) {
     await copyItems([
       new ClipboardItem({
         'text/plain': new Blob([content], { type: 'text/plain' }),
-        'text/html': new Blob([table.outerHTML], { type: 'text/html' }),
+        'text/html': new Blob([
+          getClipboardHtml(table),
+        ], { type: 'text/html' }),
       }),
     ])
   }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MarkdownRendererProps } from '../../types'
-import { getDocumentBody, openExternalUrl, scrollToElement } from '@stream-markdown/core'
+import { getDocumentBody, openExternalUrl, scrollToElement, transformHardenedUrl } from '@stream-markdown/core'
 import { useClipboard } from '@vueuse/core'
 import { computed, inject, ref } from 'vue'
 import { useContext, useI18n, useLinkFavicon, useSanitizers } from '../../composables'
@@ -37,6 +37,11 @@ const { transformedUrl, isHardenUrl } = useSanitizers({
   hardenOptions,
   loading: () => props.loading,
 })
+// The last link can still be loading after its destination has closed.
+// Its live href skips hardening until the stream advances.
+const exportHref = computed(() => props.loading && !waitingForDestination.value
+  ? transformHardenedUrl(url.value, hardenOptions.value)
+  : undefined)
 const ErrorComponent = computed(() => hardenOptions.value?.errorComponent ?? UI.value.ErrorComponent)
 const showFavicon = computed(() => !!transformedUrl.value && !internal.value && !footnoteBackref.value && !isHardenUrl.value)
 const faviconFallbackIcon = computed(() => /^mailto:/i.test(transformedUrl.value ?? '')
@@ -120,6 +125,7 @@ function handleFootnoteBackref() {
       v-else-if="!isHardenUrl && typeof transformedUrl === 'string'"
       v-bind="attributes"
       :href="transformedUrl"
+      :data-export-href="exportHref"
       data-stream-markdown="link"
       :data-stream-markdown-loading="loading || undefined"
       :rel="internal ? undefined : 'noreferrer'"

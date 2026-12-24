@@ -6,6 +6,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, markRaw, onMounted, onUnmounted } from 'vue'
 import { useContext } from 'vue-stream-markdown'
+import Button from '../../packages/vue/src/components/button.vue'
 import MinimalVariant from '../../packages/vue/src/components/code-block/variants/minimal.vue'
 import Markdown from '../../packages/vue/src/index.vue'
 import footnoteContent from '../../playground/nuxt/app/markdown/footnote.md?raw'
@@ -25,6 +26,92 @@ interface MarkdownTestWrapper {
 }
 
 describe('stream markdown', () => {
+  it.each(['static', 'streaming'] as const)('exports complete table links without favicons in %s mode', async (mode) => {
+    const content = '| [Docs](https://example.com/docs) |\n| --- |\n| [Guide](/guide) |'
+    const wrapper = mount(Markdown, {
+      props: {
+        content,
+        mode,
+        controls: false,
+        enableAnimate: false,
+      },
+    })
+    try {
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      const table = wrapper.get('table')
+      expect(table.find('th [data-stream-markdown="link-favicon-image"]').exists()).toBe(true)
+      const data = extractTableDataFromElement(table.element)
+      expect(tableDataToMarkdown(data)).toBe(content)
+      expect(tableDataToCSV(data)).toBe('[Docs](https://example.com/docs)\n[Guide](/guide)')
+      expect(tableDataToTSV(data)).toBe(tableDataToCSV(data))
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('copies rich table links without favicons or partial destinations and leaves the rendered table intact', async () => {
+    const write = vi.spyOn(navigator.clipboard, 'write').mockResolvedValue()
+    const content = '| Resource |\n| --- |\n| [Docs](https://example.com/docs) and [Wait](https://example.com/partial'
+    const wrapper = mount(Markdown, {
+      props: {
+        content,
+        mode: 'streaming',
+        enableAnimate: false,
+        locale: 'en-US',
+      },
+    })
+    try {
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      const copy = wrapper.get('[data-stream-markdown="table-controls"]').getComponent(Button)
+      copy.vm.$emit('click', new MouseEvent('click'), { label: 'Markdown', value: 'markdown' })
+      await flushPromises()
+      expect(write).toHaveBeenCalledOnce()
+      const item = write.mock.calls[0]![0][0]!
+      expect(await (await item.getType('text/plain')).text()).toContain('| [Docs](https://example.com/docs) and Wait |')
+      const html = await (await item.getType('text/html')).text()
+      expect(html).toContain('href="https://example.com/docs"')
+      expect(html).toContain('Wait')
+      expect(html).not.toContain('/partial')
+      expect(html).not.toContain('link-favicon')
+      expect(wrapper.get('table').findAll('a')).toHaveLength(2)
+      expect(wrapper.get('table').find('[data-stream-markdown="link-favicon"]').exists()).toBe(true)
+    }
+    finally {
+      write.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it('exports only the label until a streaming link destination is complete', async () => {
+    const content = '| Resource |\n| --- |\n| [Docs](https://example.com/docs'
+    const wrapper = mount(Markdown, {
+      props: {
+        content,
+        mode: 'streaming',
+        controls: false,
+        enableAnimate: false,
+      },
+    })
+    try {
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      const read = () => extractTableDataFromElement(wrapper.get('table').element)
+      expect(tableDataToCSV(read())).toBe('Resource\nDocs')
+      expect(tableDataToMarkdown(read())).toContain('| Docs |')
+
+      const testWrapper = wrapper as unknown as MarkdownTestWrapper
+      await testWrapper.setProps({ content: `${content}) |` })
+      await flushPromises()
+      expect(tableDataToMarkdown(read())).toBe(`${content}) |`)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
   it.each(['static', 'streaming'] as const)('exports each rendered table formula once in %s mode', async (mode) => {
     const content = String.raw`| Power $x^2$ | Index |
 | --- | --- |
