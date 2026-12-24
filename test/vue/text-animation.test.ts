@@ -120,6 +120,49 @@ async function finishFragments(wrapper: VueWrapper, count = Number.POSITIVE_INFI
 }
 
 describe('text animation compaction', () => {
+  it.each([true, false])('updates a streamed emoji in the same animation span (compact %s)', async (compactTextAnimations) => {
+    const wrapper = mount(Markdown, {
+      props: { content: '👩', animationSplit: 'char', compactTextAnimations },
+    })
+    await flushPromises()
+    const first = wrapper.get(FRAGMENTS).element
+    for (const content of ['👩🏽', '👩🏽‍', '👩🏽‍💻']) {
+      await updateMarkdown(wrapper, { content })
+      await flushPromises()
+      expect(wrapper.findAll(FRAGMENTS)).toHaveLength(1)
+      expect(wrapper.get(FRAGMENTS).element).toBe(first)
+      expect(first.textContent).toBe(content)
+    }
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['char', '👩', '🏽‍💻'],
+    ['char', '🇨', '🇳'],
+    ['char', 'e', '\u0301'],
+    ['auto', 'か', '\u3099'],
+    ['auto', '葛', '\u{E0100}'],
+    ['auto', 'Hello👩', '🏽‍💻'],
+  ] as const)('extends a compacted %s fragment %s without replaying its animation', async (animationSplit, initial, suffix) => {
+    const wrapper = mount(Markdown, {
+      props: { content: initial, animationSplit },
+    })
+    await flushPromises()
+    await finishFragments(wrapper)
+    let content = initial
+    for (const character of suffix) {
+      content += character
+      await updateMarkdown(wrapper, { content })
+      await flushPromises()
+      expect(wrapper.text()).toBe(content)
+      expect(wrapper.findAll(FRAGMENTS)).toHaveLength(0)
+    }
+    await updateMarkdown(wrapper, { content: `${content}!` })
+    await flushPromises()
+    expect(wrapper.findAll(FRAGMENTS).map(node => node.text())).toEqual(['!'])
+    wrapper.unmount()
+  })
+
   it('compacts a finished prefix without replacing the paragraph, wrapper, or active tail', async () => {
     const Caret = defineComponent({
       setup: () => () => h('span', { 'data-stream-markdown': 'caret' }),

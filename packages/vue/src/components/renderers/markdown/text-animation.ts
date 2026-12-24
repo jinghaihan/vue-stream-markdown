@@ -1,8 +1,20 @@
 import type { AnimationSplit, TextPart } from '@stream-markdown/core'
 import type { ShallowRef } from 'vue'
 import type { StreamMarkdownResolvedContext } from '../../../types'
-import { createTextAnimationScheduler, createTextParts } from '@stream-markdown/core'
+import { createTextAnimationScheduler, createTextParts, splitTextByChar } from '@stream-markdown/core'
 import { shallowRef } from 'vue'
+
+// A later chunk may extend the last visible character after its span is gone.
+// Recheck only the last compacted part and the tail, keeping offsets in UTF-16.
+function extendPrefix(text: string, prefix: string, lastPartStart: number): string {
+  let end = lastPartStart
+  for (const character of splitTextByChar(text.slice(lastPartStart))) {
+    end += character.length
+    if (end >= prefix.length)
+      return text.slice(0, end)
+  }
+  return prefix
+}
 
 export function createTextAnimationController(context: StreamMarkdownResolvedContext) {
   const scheduler = createTextAnimationScheduler()
@@ -11,6 +23,7 @@ export function createTextAnimationController(context: StreamMarkdownResolvedCon
   const previousBatch = new Map<string, HTMLElement>()
   const textRuns = new Map<string, {
     prefix: string
+    lastPartStart: number
     parts: TextPart[]
     cursor: number
     finished: Set<string>
@@ -95,6 +108,7 @@ export function createTextAnimationController(context: StreamMarkdownResolvedCon
       const part = run.parts[run.cursor]!
       if (!part.whitespace && !run.finished.has(part.key))
         break
+      run.lastPartStart = run.prefix.length
       run.prefix += part.value
       run.finished.delete(part.key)
       run.cursor++
@@ -109,6 +123,7 @@ export function createTextAnimationController(context: StreamMarkdownResolvedCon
       if (!run) {
         run = {
           prefix: '',
+          lastPartStart: 0,
           parts: [],
           cursor: 0,
           finished: new Set(),
@@ -120,8 +135,12 @@ export function createTextAnimationController(context: StreamMarkdownResolvedCon
       void run.revision.value
       if (!text.startsWith(run.prefix)) {
         run.prefix = ''
+        run.lastPartStart = 0
         run.finished.clear()
       }
+      if (split !== 'word' && run.prefix && run.prefix.length < text.length && run.cursor === run.parts.length)
+        run.prefix = extendPrefix(text, run.prefix, run.lastPartStart)
+
       let offset = run.prefix.length
       const tail = createTextParts(text.slice(offset), textKey, split).map((part) => {
         const key = `${textKey}-${offset}`
