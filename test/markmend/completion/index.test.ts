@@ -31,6 +31,42 @@ describe('completeMarkdown', () => {
 
 describe('completeMarkdownResult', () => {
   it.each([
+    ['```', 'const fence = "```"\nconst x = "**bold";'],
+    ['```', 'const message = `hello`'],
+    ['```', '``` and more'],
+    ['```', '> ```'],
+    ['```', '    ```'],
+    ['```', '\t```'],
+    ['```', '~~~'],
+    ['````', '```js\nexample\n```'],
+    ['````', '\\(literal\\)'],
+  ])('only closes %s on a matching fence line after %j', (marker, body) => {
+    const source = `${marker}md\n${body}`
+    expect(completeMarkdownResult(source)).toEqual({
+      markdown: `${source}\n${marker}`,
+      completion: { type: 'code' },
+    })
+    const closed = `${source}\n${marker}` + '`'
+    expect(completeMarkdown(closed)).toBe(closed)
+    expect(completeCode(`${closed}  `)).toBe(`${closed}  `)
+  })
+
+  it.each(['~~', '$$', '**'])('completes %s in prose after a literal fence inside code', (format) => {
+    const source = `\`\`\`js\nconst fence = "\`\`\`"\n\`\`\`\n${format}after`
+    expect(completeMarkdown(source)).toBe(source + format)
+  })
+
+  it('does not turn inline backticks or indented code into fenced blocks', () => {
+    for (const source of [
+      'Use ```foo',
+      'Use ```foo```',
+      '    ```js\n    literal',
+      '\t```js\n\tliteral',
+    ])
+      expect(completeCode(source)).toBe(source)
+  })
+
+  it.each([
     ['> ', '> '],
     ['> > ', '> > '],
     ['>> ', '>> '],

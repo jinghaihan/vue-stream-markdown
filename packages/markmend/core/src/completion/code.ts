@@ -1,17 +1,12 @@
+import type { CompletionParagraphAnalysis } from './context'
 import { getCompletionAnalysis } from './context'
 import {
   trailingBackticksPattern,
   trailingWhitespacePattern,
 } from './pattern'
 import {
-  analyzeCodeFences,
-  calculateParagraphOffset,
-  getCodeFencePrefix,
-  isBacktickPartOfTriple,
   isEscapedCharacter,
-  isInsideUnclosedCodeBlock,
-  isWithinCodeBlock,
-  removeCodeBlocks,
+  isPositionInRanges,
 } from './utils'
 
 /**
@@ -25,46 +20,62 @@ import {
  * // Returns: '`code`'
  */
 export function completeCode(content: string): string {
-  if (content.includes('~~~')) {
-    const scan = analyzeCodeFences(content)
-    const fence = scan.unclosedFence
-    if (fence?.marker.startsWith('~')) {
-      return `${content}${content.endsWith('\n')
-        ? ''
-        : '\n'}${getCodeFencePrefix(content, fence.start) ?? ''}${fence.marker}`
-    }
-
-    const lastRange = scan.ranges.at(-1)
-    if (lastRange && content[lastRange.start] === '~' && content.slice(lastRange.end).trim() === '')
-      return content
-  }
-
-  if (!content.includes('`'))
+  if (!content.includes('`') && !content.includes('~~~'))
     return content
 
-  const completedInlineTripleBacktickSpan = completePartialInlineTripleBacktickSpan(content)
-  if (completedInlineTripleBacktickSpan !== undefined)
-    return completedInlineTripleBacktickSpan
+  const analysis = getCompletionAnalysis(content)
+  const { ranges, unclosedFence } = analysis.codeFences
+  if (unclosedFence) {
+    const { start, marker, prefix } = unclosedFence
+    if (marker.startsWith('`') && start + marker.length === content.length)
+      return content.slice(0, start).trimEnd()
 
-  // Check if we're inside a code block before cleaning
-  const isInsideCodeBlock = isInsideUnclosedCodeBlock(content)
+    // Keep paired ticks in code such as a JavaScript template literal.
+    if (marker === '```' && content.endsWith('`'))
+      content = hidePartialCloser(content)
 
-  // First, remove trailing incomplete backtick sequences
-  // This prevents showing intermediate states like `, ``, or ``` at the end
+    return `${content}${content.endsWith('\n')
+      ? ''
+      : '\n'}${prefix}${marker}`
+  }
+
+  const last = ranges.at(-1)
+  if (last && !content.slice(last.end).trim())
+    return content
+
+  return completeInlineCode(content, analysis.getLastParagraph())
+}
+
+function hidePartialCloser(content: string): string {
+  const line = content.slice(content.lastIndexOf('\n') + 1)
+  const ticks = line.match(/`+$/)?.[0] ?? ''
+  if (ticks.length > 2 || line.slice(0, -ticks.length).includes(ticks)
+    || isEscapedCharacter(line, line.length - ticks.length)) {
+    return content
+  }
+  return content.slice(0, -ticks.length)
+}
+
+function completeInlineCode(content: string, paragraph: CompletionParagraphAnalysis): string {
+  if (paragraph.inlineCodeRanges.at(-1)?.end === paragraph.content.trimEnd().length)
+    return content
+
+  const span = completePartialInlineTripleBacktickSpan(content)
+  if (span !== undefined)
+    return span
+
   const cleaned = removeTrailingIncompleteBackticks(content)
-  const wasCleanedUp = cleaned !== content
-  content = cleaned
+  if (cleaned !== content)
+    return cleaned
 
-  // Then handle code blocks (triple backticks) - these can span multiple paragraphs
-  // If we were inside a code block and cleaned up trailing backticks,
-  // we should still complete the code block
-  if ((isInsideCodeBlock && wasCleanedUp) || !wasCleanedUp)
-    content = completeCodeBlock(content)
-
-  // Finally handle inline code (single backticks) - only in last paragraph
-  // But don't process if we just cleaned up (user is still typing)
-  if (!wasCleanedUp)
-    content = completeInlineCode(content)
+  for (const run of paragraph.content.matchAll(/`+/g)) {
+    if (run[0].length === 1 && !isEscapedCharacter(paragraph.content, run.index)
+      && !isPositionInRanges(run.index, paragraph.codeBlockRanges)
+      && !isPositionInRanges(run.index, paragraph.inlineCodeRanges)
+      && paragraph.content.slice(run.index + 1).trim()) {
+      return `${content}\``
+    }
+  }
 
   return content
 }
@@ -111,152 +122,12 @@ function removeTrailingIncompleteBackticks(content: string): string {
     return content
 
   const backtickSequence = match[1]
-  const backtickPos = content.lastIndexOf(backtickSequence)
+  const backtickPos = match.index ?? 0
   if (isEscapedCharacter(content, backtickPos))
     return content
 
   const beforeBackticks = content.substring(0, backtickPos)
   const afterBackticks = content.substring(backtickPos + backtickSequence.length)
 
-  // For single backtick `
-  if (backtickSequence.length === 1) {
-    // Count backticks in the last paragraph before this one
-    const paragraph = getCompletionAnalysis(beforeBackticks).getLastParagraph()
-    const lastParagraph = paragraph.content
-
-    // Remove code blocks from counting
-    const withoutCodeBlocks = removeCodeBlocks(lastParagraph, paragraph.codeBlockRanges)
-
-    // Count backticks
-    let count = 0
-    for (let index = 0; index < withoutCodeBlocks.length; index += 1) {
-      if (withoutCodeBlocks[index] === '`' && !isEscapedCharacter(withoutCodeBlocks, index))
-        count += 1
-    }
-
-    // Check if we're inside a code block
-    const isInCodeBlock = isWithinCodeBlock(beforeBackticks, beforeBackticks.length)
-
-    // If odd number of backticks and not in code block, this ` would close inline code, keep it
-    if (count % 2 === 1 && !isInCodeBlock)
-      return content // Keep it, it's closing inline code
-
-    // Remove the trailing backtick and any trailing spaces on that line
-    return beforeBackticks.replace(trailingWhitespacePattern, '') + afterBackticks
-  }
-
-  // Keep a triple-backtick sequence when it closes an open code block.
-  if (backtickSequence.length === 3
-    && isWithinCodeBlock(beforeBackticks, beforeBackticks.length)) {
-    return content
-  }
-
-  // Double, triple, and longer runs are incomplete unless the triple run
-  // above is closing a code block.
   return beforeBackticks.replace(trailingWhitespacePattern, '') + afterBackticks
-}
-
-/**
- * Fix unclosed code blocks (```)
- * Code blocks can span multiple paragraphs, so we check the entire content
- */
-function completeCodeBlock(content: string): string {
-  // If we have an unclosed code block
-  if (isInsideUnclosedCodeBlock(content)) {
-    const lastFenceIndex = content.lastIndexOf('```')
-    const afterFence = content.substring(lastFenceIndex + 3)
-
-    // Check if there's a newline after the opening fence (indicating code content starts)
-    // or if there's non-whitespace content (language identifier)
-    const hasNewline = afterFence.includes('\n')
-    const firstLine = hasNewline
-      ? afterFence.split('\n')[0] ?? ''
-      : afterFence
-    const hasLanguage = firstLine.trim().length > 0
-
-    // If there's actual content (language or code after newline), complete the block
-    if (hasLanguage || hasNewline) {
-      const prefix = getCodeFencePrefix(content, lastFenceIndex) ?? ''
-      // If content doesn't end with newline, add one before closing fence
-      if (!content.endsWith('\n'))
-        return `${content}\n${prefix}\`\`\``
-
-      return `${content}${prefix}\`\`\``
-    }
-  }
-
-  return content
-}
-
-/**
- * Fix unclosed inline code (`)
- * Only processes the last paragraph (content after the last blank line)
- */
-function completeInlineCode(content: string): string {
-  // Find the last paragraph
-  const lines = content.split('\n')
-  const paragraph = getCompletionAnalysis(content).getLastParagraph()
-  const { content: lastParagraph, startIndex: paragraphStartIndex } = paragraph
-
-  // Remove triple backticks (code blocks) and their content to avoid interference
-  // We need to remove complete code blocks from counting
-  const withoutCodeBlocks = removeCodeBlocks(lastParagraph, paragraph.codeBlockRanges)
-
-  const count = countUnescapedBackticks(withoutCodeBlocks)
-
-  if (count % 2 === 0)
-    return content
-
-  const lastBacktickPos = findLastUnclosedBacktick(lastParagraph)
-  if (lastBacktickPos === -1)
-    return content
-
-  const offset = calculateParagraphOffset(paragraphStartIndex, lines)
-  const actualPos = offset + lastBacktickPos
-  const afterLast = content.substring(actualPos + 1).trim()
-  if (afterLast.length > 0)
-    return `${content}\``
-
-  return content
-}
-
-function countUnescapedBackticks(text: string): number {
-  let count = 0
-  for (let index = 0; index < text.length; index += 1) {
-    if (text[index] === '`' && !isEscapedCharacter(text, index))
-      count += 1
-  }
-  return count
-}
-
-function findLastUnclosedBacktick(text: string): number {
-  let lastBacktickPos = -1
-
-  for (let index = 0; index < text.length; index += 1) {
-    const codeBlockEnd = findClosedCodeBlockEnd(text, index)
-    if (codeBlockEnd !== undefined) {
-      index = codeBlockEnd
-      continue
-    }
-
-    if (text[index] !== '`'
-      || isEscapedCharacter(text, index)
-      || isBacktickPartOfTriple(text, index)) {
-      continue
-    }
-
-    lastBacktickPos = index
-  }
-
-  return lastBacktickPos
-}
-
-function findClosedCodeBlockEnd(text: string, start: number): number | undefined {
-  if (!text.startsWith('```', start))
-    return undefined
-
-  const closeIndex = text.indexOf('```', start + 3)
-  return closeIndex === -1
-    ? undefined
-    : closeIndex + 2
 }

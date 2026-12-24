@@ -1,8 +1,6 @@
 export const crlfPattern = /\r\n?/g
 
 export const trailingBackticksPattern = /(`+)\s*$/
-export const codeBlockPattern = /```[\s\S]*?```/g
-export const inlineCodePattern = /`[^`\n]+`/g
 export const trailingWhitespacePattern = /\s+$/
 
 export const doubleAsteriskPattern = /\*\*/g
@@ -12,7 +10,6 @@ export const singleUnderscorePattern = /_/g
 
 export const doubleTildePattern = /~~/g
 export const singleDollarPattern = /\$/g
-export const doubleDollarPattern = /\$\$/g
 export const inlineBracketMathPattern = /\\\[(.*?)\\\]/g
 export const blockBracketMathPattern = /\\\[([\s\S]*?)\\\]/g
 export const parenMathPattern = /\\\((.*?)\\\)/g

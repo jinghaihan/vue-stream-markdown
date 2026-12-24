@@ -33,8 +33,7 @@ interface AsteriskRunAnalysis {
 
 export interface CodeFenceScan {
   ranges: TextRange[]
-  markers: number[]
-  unclosedFence?: { start: number, marker: string }
+  unclosedFence?: { start: number, marker: string, prefix: string }
 }
 
 /**
@@ -184,53 +183,6 @@ export function calculateAbsolutePosition(
 }
 
 /**
- * Calculate the paragraph offset for absolute position calculations
- *
- * @param paragraphStartIndex - The line index where the paragraph starts
- * @param lines - All lines from content.split('\n')
- * @returns The offset to add to relative positions
- */
-export function calculateParagraphOffset(paragraphStartIndex: number, lines: string[]): number {
-  if (paragraphStartIndex === 0) {
-    return 0
-  }
-
-  const beforeParagraph = lines.slice(0, paragraphStartIndex).join('\n')
-  return beforeParagraph.length > 0
-    ? beforeParagraph.length + 1
-    : 0
-}
-
-/**
- * Check if a position is within a backtick or tilde code block.
- *
- * @param text - The text to check
- * @param position - The position to check
- * @returns True if the position is within a code block
- */
-export function isWithinCodeBlock(text: string, position: number): boolean {
-  const { markers } = analyzeCodeFences(text)
-  let inCodeBlock = false
-  for (const marker of markers) {
-    if (marker >= position)
-      break
-    inCodeBlock = !inCodeBlock
-  }
-  return inCodeBlock
-}
-
-/**
- * Check if content is inside an unclosed code block
- * This is equivalent to checking if the end of content is within a code block
- *
- * @param content - The content to check
- * @returns True if content is inside an unclosed code block
- */
-export function isInsideUnclosedCodeBlock(content: string): boolean {
-  return isWithinCodeBlock(content, content.length)
-}
-
-/**
  * Find all closed fenced code block ranges in content.
  * Ranges are [start, end) where end is exclusive.
  */
@@ -238,18 +190,8 @@ export function findClosedCodeBlockRanges(content: string): TextRange[] {
   return analyzeCodeFences(content).ranges
 }
 
-export function getCodeFencePrefix(content: string, position: number): string | undefined {
-  const lineStart = content.lastIndexOf('\n', position - 1) + 1
-  const prefix = content.slice(lineStart, position)
-  if (!/^[\t ]*(?:>[\t ]*|(?:[-+*]|\d{1,9}[.)])[\t ]+)*$/.test(prefix))
-    return undefined
-
-  // List markers become indentation on continuation lines; quote markers stay.
-  return prefix.replace(/[-+*]|\d{1,9}[.)]/g, marker => ' '.repeat(marker.length))
-}
-
-function isTildeFencePrefix(content: string, lineStart: number, prefix: string): boolean {
-  if (prefix.trim() || prefix.length <= 3)
+function isFencePrefix(content: string, lineStart: number, prefix: string): boolean {
+  if (prefix.trim() || /^ {0,3}$/.test(prefix))
     return true
 
   // Four or more spaces can introduce a fence within a list, but at the
@@ -267,78 +209,50 @@ function isTildeFencePrefix(content: string, lineStart: number, prefix: string):
   return false
 }
 
-function findTildeOpeningFence(content: string, searchStart: number): RegExpExecArray | undefined {
-  if (!content.includes('~~~', searchStart))
-    return undefined
+function isClosingFence(prefix: string, marker: string, suffix: string, opening: NonNullable<CodeFenceScan['unclosedFence']>): boolean {
+  if (!marker.startsWith(opening.marker) || suffix.trim() || /[^\t >]/.test(prefix))
+    return false
 
-  const pattern = /^([\t ]*(?:>[\t ]*|(?:[-+*]|\d{1,9}[.)])[\t ]+)*)(~{3,})(?!~)[^\n]*/gm
-  pattern.lastIndex = searchStart
-  for (const match of content.matchAll(pattern)) {
-    if (isTildeFencePrefix(content, match.index, match[1] ?? ''))
-      return match
-  }
-}
+  const quotes = (value: string) => value.match(/>/g)?.length ?? 0
+  if (quotes(prefix) !== quotes(opening.prefix))
+    return false
 
-function findTildeClosingFence(content: string, searchStart: number, length: number, prefix: string): TextRange | undefined {
-  const pattern = /^([\t >]*)(~{3,})[\t ]*\r?$/gm
-  pattern.lastIndex = searchStart
-  for (const match of content.matchAll(pattern)) {
-    const marker = match[2]
-    if (!marker || marker.length < length
-      || (match[1]?.match(/>/g)?.length ?? 0) !== (prefix.match(/>/g)?.length ?? 0)) {
-      continue
-    }
-    const start = match.index + (match[1]?.length ?? 0)
-    return { start, end: start + marker.length }
-  }
+  // At the document root, four spaces introduce indented code.
+  if (/^ {0,3}$/.test(opening.prefix))
+    return /^ {0,3}$/.test(prefix)
+  return prefix.length <= opening.prefix.length + 3
 }
 
 export function analyzeCodeFences(content: string): CodeFenceScan {
-  const markers: number[] = []
   const ranges: TextRange[] = []
-  let searchStart = 0
+  if (!content.includes('```') && !content.includes('~~~'))
+    return { ranges }
 
-  while (true) {
-    const backtick = content.indexOf('```', searchStart)
-    const tilde = findTildeOpeningFence(content, searchStart)
-    if (backtick === -1 && !tilde)
-      break
-
-    if (tilde?.[2] && (backtick === -1 || tilde.index < backtick)) {
-      const marker = tilde[2]
-      const start = tilde.index + (tilde[1]?.length ?? 0)
-      markers.push(start)
-      const closing = findTildeClosingFence(content, tilde.index + tilde[0].length, marker.length, tilde[1] ?? '')
-      if (!closing) {
-        return {
-          markers,
-          ranges,
-          unclosedFence: { start, marker },
-        }
+  let opening: CodeFenceScan['unclosedFence']
+  const pattern = /^([\t ]*(?:>[\t ]*|(?:[-+*]|\d{1,9}[.)])[\t ]+)*)(`{3,}|~{3,})([^\n]*)/gm
+  for (const match of content.matchAll(pattern)) {
+    const [, prefix = '', marker = '', suffix = ''] = match
+    const start = match.index + prefix.length
+    if (opening) {
+      if (isClosingFence(prefix, marker, suffix, opening)) {
+        ranges.push({ start: opening.start, end: start + marker.length })
+        opening = undefined
       }
-
-      ranges.push({ start, end: closing.end })
-      markers.push(closing.start)
-      searchStart = closing.end
       continue
     }
 
-    markers.push(backtick)
-    const closing = content.indexOf('```', backtick + 3)
-    if (closing === -1) {
-      return {
-        markers,
-        ranges,
-        unclosedFence: { start: backtick, marker: '```' },
-      }
-    }
+    // Backtick fences cannot contain backticks in their info string.
+    if (marker.startsWith('`') && suffix.includes('`'))
+      continue
+    if (!isFencePrefix(content, match.index, prefix))
+      continue
 
-    ranges.push({ start: backtick, end: closing + 3 })
-    markers.push(closing)
-    searchStart = closing + 3
+    // List markers become indentation on continuation lines; quote markers stay.
+    const continuation = prefix.replace(/[-+*]|\d{1,9}[.)]/g, token => ' '.repeat(token.length))
+    opening = { start, marker, prefix: continuation }
   }
 
-  return { markers, ranges }
+  return { ranges, unclosedFence: opening }
 }
 
 export function removeCodeBlocks(content: string, ranges = findClosedCodeBlockRanges(content)): string {
@@ -369,17 +283,6 @@ export function isPositionInRanges(position: number, ranges: TextRange[]): boole
   return ranges.some(range => position >= range.start && position < range.end)
 }
 
-export function isBacktickPartOfTriple(text: string, index: number): boolean {
-  const before = text[index - 1] || ''
-  const before2 = text[index - 2] || ''
-  const after = text[index + 1] || ''
-  const after2 = text[index + 2] || ''
-
-  return (before === '`' && before2 === '`')
-    || (before === '`' && after === '`')
-    || (after === '`' && after2 === '`')
-}
-
 /**
  * Find inline code ranges (`...`) that are outside fenced code blocks.
  * Returned ranges are [start, end) where end is exclusive.
@@ -388,34 +291,22 @@ export function findInlineCodeRanges(
   content: string,
   codeBlockRanges: TextRange[] = findClosedCodeBlockRanges(content),
 ): TextRange[] {
-  const backtickPositions: number[] = []
-
-  for (let i = 0; i < content.length; i++) {
-    if (isPositionInRanges(i, codeBlockRanges)) {
-      continue
-    }
-
-    if (content[i] !== '`') {
-      continue
-    }
-
-    if (isEscapedCharacter(content, i)) {
-      continue
-    }
-
-    if (isBacktickPartOfTriple(content, i)) {
-      continue
-    }
-
-    backtickPositions.push(i)
-  }
-
   const ranges: TextRange[] = []
-  for (let i = 0; i < backtickPositions.length; i += 2) {
-    const start = backtickPositions[i]
-    const end = backtickPositions[i + 1]
-    if (start !== undefined && end !== undefined) {
-      ranges.push({ start, end: end + 1 })
+  let opener: RegExpExecArray | undefined
+  for (const run of content.matchAll(/`+/g)) {
+    if (isPositionInRanges(run.index, codeBlockRanges)) {
+      opener = undefined
+      continue
+    }
+    if (isEscapedCharacter(content, run.index))
+      continue
+
+    if (!opener) {
+      opener = run
+    }
+    else if (opener[0] === run[0]) {
+      ranges.push({ start: opener.index, end: run.index + run[0].length })
+      opener = undefined
     }
   }
 

@@ -1,14 +1,7 @@
 import type { CompletionContext } from '../types'
 import type { CompletionParagraphAnalysis } from './context'
 import { getCompletionAnalysis } from './context'
-import { doubleDollarPattern, inlineCodePattern } from './pattern'
-import { findClosedCodeBlockRanges, isBacktickPartOfTriple, isPositionInRanges, removeCodeBlocks } from './utils'
-
-interface DollarScanState {
-  lastPos: number
-  inCodeBlock: boolean
-  inInlineCode: boolean
-}
+import { isEscapedCharacter, isPositionInRanges } from './utils'
 
 /**
  * Complete incomplete inline math syntax.
@@ -39,23 +32,27 @@ export function completeInlineMath(content: string, context?: CompletionContext)
   const paragraph = analysis.getLastParagraph()
   const lastParagraph = paragraph.content
 
-  // Remove code blocks and inline code from the last paragraph to avoid counting $$ inside them
-  let withoutCodeBlocks = removeCodeBlocks(lastParagraph, paragraph.codeBlockRanges)
-  withoutCodeBlocks = withoutCodeBlocks.replace(inlineCodePattern, '')
+  let count = 0
+  let lastDollarPos = -1
+  for (const match of lastParagraph.matchAll(/`+|\$\$/g)) {
+    if (isPositionInRanges(match.index, paragraph.codeBlockRanges)
+      || isPositionInRanges(match.index, paragraph.inlineCodeRanges)) {
+      continue
+    }
 
-  // Count $$ in the last paragraph only (excluding code blocks and inline code)
-  const dollarMatches = withoutCodeBlocks.match(doubleDollarPattern)
-  const dollarCount = dollarMatches ? dollarMatches.length : 0
+    // An unmatched inline delimiter protects the rest of the paragraph.
+    if (match[0] !== '$$') {
+      if (!isEscapedCharacter(lastParagraph, match.index))
+        break
+      continue
+    }
 
-  // Only complete if odd number of $$ (unclosed)
-  if (dollarCount % 2 === 1) {
-    // Find the last $$ position in the original lastParagraph (not inside code blocks)
-    const lastDollarPos = findLastDollarPairNotInCodeBlock(lastParagraph)
-    if (lastDollarPos === -1)
-      return content
-
-    return completeInlineMathContent(content, paragraph, lastParagraph, lastDollarPos)
+    count++
+    lastDollarPos = match.index
   }
+
+  if (count % 2 === 1)
+    return completeInlineMathContent(content, paragraph, lastParagraph, lastDollarPos)
 
   return content
 }
@@ -93,56 +90,4 @@ function completeInlineMathContent(
   const contentBeforeMath = content.substring(0, actualLastDollarPos + 2)
   const contentAfterMath = lastParagraph.substring(lastDollarPos + 2, lastParagraph.length - 1)
   return `${contentBeforeMath}${contentAfterMath}$$`
-}
-
-/**
- * Find the last $$ pair that is not inside a code block or inline code
- */
-function findLastDollarPairNotInCodeBlock(text: string): number {
-  const codeBlockRanges = findClosedCodeBlockRanges(text)
-  const state: DollarScanState = {
-    lastPos: -1,
-    inCodeBlock: false,
-    inInlineCode: false,
-  }
-
-  for (let i = 0; i < text.length; i++) {
-    if (isPositionInRanges(i, codeBlockRanges))
-      continue
-
-    if (consumeCodeFence(text, i, state)) {
-      i += 2
-      continue
-    }
-
-    if (consumeInlineCodeDelimiter(text, i, state))
-      continue
-
-    if (state.inCodeBlock || state.inInlineCode || !text.startsWith('$$', i))
-      continue
-
-    state.lastPos = i
-    i += 1 // Skip the second $
-  }
-
-  return state.lastPos
-}
-
-function consumeCodeFence(text: string, index: number, state: DollarScanState): boolean {
-  if (!text.startsWith('```', index))
-    return false
-
-  state.inCodeBlock = !state.inCodeBlock
-  state.inInlineCode = false
-  return true
-}
-
-function consumeInlineCodeDelimiter(text: string, index: number, state: DollarScanState): boolean {
-  if (state.inCodeBlock || text[index] !== '`')
-    return false
-
-  if (!isBacktickPartOfTriple(text, index))
-    state.inInlineCode = !state.inInlineCode
-
-  return true
 }

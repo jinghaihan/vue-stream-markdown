@@ -73,8 +73,8 @@ export const codeTestCases: TestCasesByCategory = {
     },
     {
       description: 'should ignore code blocks when counting inline code',
-      input: '```js\ncode\n``` and `inline',
-      expected: '```js\ncode\n``` and `inline`',
+      input: '```js\ncode\n```\nand `inline',
+      expected: '```js\ncode\n```\nand `inline`',
     },
     {
       description: 'should only complete last unclosed inline code',
@@ -307,9 +307,9 @@ export const deleteTestCases: TestCasesByCategory = {
       expected: 'P1\n\nP2\n\nP3 ~~text~~',
     },
     {
-      description: 'should not complete ~~ when paragraph starts with closing fence',
+      description: 'should complete ~~ after a closing fence following a blank line',
       input: '```js\nconst x = 1\n\n```\nText ~~strike',
-      expected: '```js\nconst x = 1\n\n```\nText ~~strike',
+      expected: '```js\nconst x = 1\n\n```\nText ~~strike~~',
     },
   ],
 }

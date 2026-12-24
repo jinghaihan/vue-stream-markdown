@@ -59,6 +59,25 @@ describe('markmend parser', () => {
     }
   })
 
+  it.each([
+    ['```', 'const fence = "```"\nconst x = "**bold";'],
+    ['````', '```js\nexample\n```'],
+  ])('preserves literal backticks while streaming a %s block and subsequent prose', async (marker, body) => {
+    const engine = createMarkmendParser()
+    const source = `${marker}md\n${body}`
+    const closed = `${source}\n${marker}\n\n**Done**`
+    const partial = await engine.parse(source, 'streaming')
+    expect(partial.document.nodes[0]?.[2]).toEqual([
+      'code',
+      { class: 'language-md' },
+      body,
+    ])
+
+    const streamed = await engine.parse(closed, 'streaming')
+    const settled = await engine.parse(closed, 'static')
+    expect(streamed.document.nodes).toMatchObject(settled.document.nodes)
+  })
+
   it('keeps tilde-fenced code literal throughout streaming updates and static parsing', async () => {
     const engine = createMarkmendParser()
     const body = '{"type":"card","text":"~~literal **bold `code \\\\(math\\\\)"}'
