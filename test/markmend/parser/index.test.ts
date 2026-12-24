@@ -4,6 +4,22 @@ import { describe, expect, it, vi } from 'vitest'
 import footnoteContent from '../../../playground/nuxt/app/markdown/footnote.md?raw'
 
 describe('markmend parser', () => {
+  it.each(['> ', '> > '])('keeps quoted prose stable while a list streams in (%j)', async (prefix) => {
+    const engine = createMarkmendParser()
+    const start = `${prefix}Steps\n${prefix}-`
+    for (const suffix of ['', ' ']) {
+      const { document } = await engine.parse(start + suffix, 'streaming')
+      const nodes = JSON.stringify(document.nodes)
+      expect(nodes).toContain('Steps')
+      expect(nodes).not.toContain('"h2"')
+    }
+
+    const list = await engine.parse(`${start} First`, 'streaming')
+    expect(JSON.stringify(list.document.nodes)).toContain('["li",{},"First"]')
+    const heading = await engine.parse(start, 'static')
+    expect(JSON.stringify(heading.document.nodes)).toContain('"h2"')
+  })
+
   it.each([
     ['> ', '> '],
     ['> > ', '> > '],
