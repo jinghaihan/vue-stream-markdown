@@ -47,7 +47,7 @@ export default defineNuxtConfig({
   },
 
   alias: {
-    '@comark/vue/plugins/mermaid': fileURLToPath(new URL('./mermaid.ts', import.meta.url)),
+    '@comark/plugin-beautiful-mermaid/vue': fileURLToPath(new URL('./mermaid.ts', import.meta.url)),
   },
 
   nitro: {
@@ -74,6 +74,7 @@ export default defineNuxtConfig({
 
   comarkDocs: {
     contentDir: 'docs/content',
+    highlighter: './highlighter.ts',
     isr: false,
   },
 

@@ -70,43 +70,45 @@ index 8791039..8076512 100644
        ...fs(docs.contentPath),
        withRef: (ref) => gitLocalSource(ref, docs.contentDir),
 diff --git a/utils/factory.ts b/utils/factory.ts
-index 472ae01..5ad3cf6 100644
 --- a/utils/factory.ts
 +++ b/utils/factory.ts
-@@ -1,14 +1,11 @@
+@@ -1,9 +1,7 @@
 -import type { Tracer } from '@opentelemetry/api'
  import type { ComarkPlugin } from 'comark'
- import { type ContentOptions, comarkContent } from 'comark-content'
+ import { type ContentOptions, createContent } from 'comark-content'
  import markdown from 'comark-content/plugins/markdown'
  import yaml from 'comark-content/plugins/yaml'
 -import tracingOtel from 'comark-content/plugins/tracing/otel'
- import security from 'comark/plugins/security'
+ import linkify from 'comark/plugins/linkify'
+ import html from 'comark/plugins/html'
+ import components from 'comark/plugins/components'
+@@ -14,7 +12,6 @@
  import emoji from 'comark/plugins/emoji'
  import toc from 'comark/plugins/toc'
- import mermaid from 'comark/plugins/mermaid'
+ import mermaid from '@comark/plugin-beautiful-mermaid'
 -import { contentTracer } from '../server/utils/tracer.ts'
  
  /** Frontmatter kept in the manifest, so `list()` and `navigation()` render without reading bodies. */
  const LISTING_FIELDS = ['title', 'description', 'navigation', 'icon', 'layout']
-@@ -16,7 +13,7 @@ const LISTING_FIELDS = ['title', 'description', 'navigation', 'icon', 'layout']
- // Bump CONTENT_PARSER_VERSION in `server/utils/cache.ts` when these plugins or their options change cached output.
- // The highlighter is the site's choice (`comarkDocs.highlighter`), so it is passed in.
- const comarkPlugins = (highlighter: ComarkPlugin) => [
+@@ -31,7 +28,7 @@
+   attributes(),
+   alert(),
+   taskList(),
 -  mermaid({ theme: 'zinc-light', themeDark: 'zinc-dark' }),
 +  mermaid({ theme: 'github-light', themeDark: 'github-dark' }),
    highlighter,
    toc({ depth: 3 }),
    emoji(),
-@@ -31,7 +28,7 @@ const comarkPlugins = (highlighter: ComarkPlugin) => [
+@@ -46,7 +43,7 @@
   * - The build-time snapshot
   * - The runtime instance
   */
 -function create(options: Pick<ContentOptions, 'source' | 'cache' | 'basePath'>, highlighter: ComarkPlugin, tracer?: Tracer) {
 +function create(options: Pick<ContentOptions, 'source' | 'cache' | 'basePath'>, highlighter: ComarkPlugin) {
-   return comarkContent({
+   return createContent({
      source: options.source,
      plugins: [
-@@ -40,19 +37,18 @@ function create(options: Pick<ContentOptions, 'source' | 'cache' | 'basePath'>,
+@@ -55,19 +52,18 @@
          listingFields: LISTING_FIELDS,
        }),
        yaml({ listingFields: LISTING_FIELDS }),
@@ -128,17 +130,3 @@ index 472ae01..5ad3cf6 100644
  }
  
  /**
-diff --git a/utils/highlighter.ts b/utils/highlighter.ts
-index 270bd4e..f7bbda8 100644
---- a/utils/highlighter.ts
-+++ b/utils/highlighter.ts
-@@ -1,5 +1,6 @@
--import rangi from 'comark/plugins/rangi'
--import { geistTheme } from './geist.ts'
-+import shiki from 'comark/plugins/shiki'
-+import githubDark from '@shikijs/themes/github-dark'
-+import githubLight from '@shikijs/themes/github-light'
- 
- /** The code highlighter content is parsed with, unless a site sets `comarkDocs.highlighter`. */
--export default rangi({ theme: geistTheme })
-+export default shiki({ registerDefaultThemes: false, themes: { light: githubLight, dark: githubDark } })

@@ -13,18 +13,20 @@
   "dependencies": {
     "@vueuse/core": "catalog:frontend",
     "ufo": "catalog:playground",
+    "@comark/plugin-shiki": "^0.11.0",
+    "@shikijs/themes": "^4.8.2",
     "@stream-markdown/beautiful-mermaid": "workspace:*",
     "@stream-markdown/code": "workspace:*",
     "@stream-markdown/math": "workspace:*",
     "@stream-markdown/mermaid": "workspace:*",
     "@stream-markdown/pele": "workspace:*",
-    "comark-docs": "github:comarkdown/comark-docs#9a92f4cceda42fb87f62c790ecaa6fbd464b9762",
+    "comark-docs": "github:comarkdown/comark-docs#856f97d96ad2b79458e6d4c2859730944997d4e5",
     "katex": "^0.19.1",
     "nuxt": "^4.7.1",
     "vue-stream-markdown": "workspace:*"
   },
   "devDependencies": {
     "serve": "^14.2.8",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   }
 }

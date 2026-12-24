@@ -48,8 +48,8 @@ export*from"@markmend/parser";
 // #endregion
 
 // #region Other
-export { re as ANIMATION_SPLITS }
-export { ie as ANIMATION_TYPES }
+export { ie as ANIMATION_SPLITS }
+export { O as ANIMATION_TYPES }
 export { k as CARETS }
 export { A as DEFAULT_ANIMATION }
 export { M as DEFAULT_ANIMATION_SPLIT }
