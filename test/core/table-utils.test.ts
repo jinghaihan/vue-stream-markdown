@@ -55,6 +55,28 @@ describe('table cell text extraction', () => {
     expect(tableDataToMarkdown(data)).toContain('| Beijing | 25°C |')
   })
 
+  it('reads TeX annotations once and keeps visible text when no source is available', () => {
+    const table = document.createElement('table')
+    table.innerHTML = `<tbody><tr>
+      <td><span class="katex"><math><semantics><mi>x</mi><annotation encoding="application/x-tex">x_1</annotation></semantics></math><span>x1</span></span></td>
+      <td><span class="katex">fallback</span></td>
+    </tr></tbody>`
+    const data = extractTableDataFromElement(table)
+    expect(tableDataToCSV(data)).toBe('x_1,fallback')
+    expect(tableDataToMarkdown(data)).toContain('| $x_1$ | fallback |')
+  })
+
+  it('keeps formula source separate from literal text and ignores stale markup after edits', () => {
+    const table = document.createElement('table')
+    table.innerHTML = '<tbody><tr><td>$x_1$ and <span data-stream-markdown="math" data-math-source="x_1">x1</span></td></tr></tbody>'
+    const data = extractTableDataFromElement(table)
+
+    expect(tableDataToCSV(data)).toBe('$x_1$ and x_1')
+    expect(tableDataToMarkdown(data)).toContain('| \\$x\\_1\\$ and $x_1$ |')
+    data.rows[0]![0] = 'new_value'
+    expect(tableDataToMarkdown(data)).toContain('| new\\_value |')
+  })
+
   it('exports real images as Markdown and their alt text as CSV and TSV', () => {
     const table = document.createElement('table')
     table.innerHTML = '<thead><tr><th>Asset</th></tr></thead><tbody><tr><td>Before <img alt="Logo" src="/logo.png"> after <img alt="" src="/icon.png"></td></tr></tbody>'

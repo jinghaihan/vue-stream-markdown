@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { MarkdownElement } from 'vue-stream-markdown'
-import { extractTableDataFromElement, tableDataToMarkdown } from '@stream-markdown/core'
+import { extractTableDataFromElement, tableDataToCSV, tableDataToMarkdown, tableDataToTSV } from '@stream-markdown/core'
+import { math } from '@stream-markdown/math'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, markRaw, onMounted, onUnmounted } from 'vue'
@@ -24,6 +25,34 @@ interface MarkdownTestWrapper {
 }
 
 describe('stream markdown', () => {
+  it.each(['static', 'streaming'] as const)('exports each rendered table formula once in %s mode', async (mode) => {
+    const content = String.raw`| Power $x^2$ | Index |
+| --- | --- |
+| Ratio $\frac{a}{b}$ | $x_1$ and $a\|b$ |`
+    const wrapper = mount(Markdown, {
+      props: {
+        content,
+        extensions: {
+          math: math(),
+        },
+        controls: false,
+        enableAnimate: false,
+        mode,
+      },
+    })
+    try {
+      await vi.dynamicImportSettled()
+      await vi.waitFor(() => expect(wrapper.findAll('table .katex')).toHaveLength(4))
+      const data = extractTableDataFromElement(wrapper.get('table').element)
+      expect(tableDataToCSV(data)).toBe('Power x^2,Index\nRatio \\frac{a}{b},x_1 and a|b')
+      expect(tableDataToTSV(data)).toBe('Power x^2\tIndex\nRatio \\frac{a}{b}\tx_1 and a|b')
+      expect(tableDataToMarkdown(data)).toBe(content)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
   it.each(['static', 'streaming'] as const)('preserves literal table text when exporting and rendering Markdown in %s mode', async (mode) => {
     const original = document.createElement('table')
     original.innerHTML = `
