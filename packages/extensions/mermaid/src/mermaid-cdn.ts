@@ -2,7 +2,6 @@ import type { SharedCdnOptions } from '@stream-markdown/core'
 import type { MaybeGetter } from './types'
 import {
   dynamicImport,
-  getModuleFromImport,
   getModuleStrategy,
   isModuleEnabled,
   isSupportESM,
@@ -14,8 +13,6 @@ import { MERMAID_VERSION } from './constants'
 export interface MermaidCdnLoaderOptions {
   cdnOptions?: MaybeGetter<SharedCdnOptions | undefined>
 }
-
-let mermaidModule: typeof import('mermaid') | null = null
 
 export function createMermaidCdnLoader(options?: MermaidCdnLoaderOptions) {
   function getCdnUrl(): string | undefined {
@@ -48,16 +45,14 @@ export function createMermaidCdnLoader(options?: MermaidCdnLoaderOptions) {
   }
 
   async function loadCdn(): Promise<typeof import('mermaid') | undefined> {
-    if (mermaidModule)
-      return mermaidModule
-
     const url = getCdnUrl()
     if (!url)
       return undefined
 
     const module = await dynamicImport<typeof import('mermaid')>(url)
-    mermaidModule = getModuleFromImport(module, 'mermaid')
-    return mermaidModule ?? module
+    if (Object.keys(module).length === 0 && typeof window !== 'undefined')
+      return window.mermaid ?? module
+    return module
   }
 
   return {

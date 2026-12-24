@@ -1,4 +1,4 @@
-import type { Mermaid } from 'mermaid'
+import type { Mermaid, MermaidConfig } from 'mermaid'
 import type {
   MermaidParseResult,
   MermaidRenderResult,
@@ -38,6 +38,9 @@ function assertMermaidModule(
     typeof candidate?.parse === 'function'
       ? undefined
       : 'parse',
+    typeof candidate?.prepare === 'function'
+      ? undefined
+      : 'prepare',
     typeof candidate?.render === 'function'
       ? undefined
       : 'render',
@@ -56,22 +59,18 @@ function assertMermaidModule(
 }
 
 export function createMermaidRuntime(options: MermaidRuntimeOptions = {}): MermaidRuntime {
-  let loaded = false
-  let mermaid: Mermaid | null = null
+  const cdnLoader = createMermaidCdnLoader({ cdnOptions: options.cdnOptions })
+  let renderer: ReturnType<typeof loadRenderer> | undefined
 
-  function wrapThemeCode(code: string): string {
+  function wrapThemeCode(code: string, isDark?: boolean): string {
     if (code.startsWith('%%{'))
       return code
 
     const [light, dark] = resolveGetter(options.theme) ?? DEFAULT_MERMAID_THEME
-    const theme = resolveGetter(options.isDark)
+    const theme = (isDark ?? resolveGetter(options.isDark))
       ? dark
       : light
     return `%%{init: {"theme": "${theme}"}}%%\n${code}`
-  }
-
-  function createCdnLoader() {
-    return createMermaidCdnLoader({ cdnOptions: options.cdnOptions })
   }
 
   async function isEnabled(): Promise<boolean> {
@@ -79,45 +78,58 @@ export function createMermaidRuntime(options: MermaidRuntimeOptions = {}): Merma
       if (await hasBundledMermaidModule())
         return true
 
-      return !!createCdnLoader().getCdnUrl()
+      return !!cdnLoader.getCdnUrl()
     }
     catch {
       return false
     }
   }
 
-  async function load(): Promise<void> {
-    if (mermaid)
-      return
+  async function loadRenderer() {
+    const module = await cdnLoader.loadCdn() ?? await import('mermaid')
+    const instance = module.createMermaid?.()
+    const api = instance ?? module.default ?? module
+    assertMermaidModule(api, cdnLoader.getCdnUrl() ?? 'the local "mermaid" package')
 
-    const cdnLoader = createCdnLoader()
-    const hasRuntime = cdnLoader.getCdnUrl()
-      ? true
-      : await hasBundledMermaidModule()
-    if (!hasRuntime)
-      throw new Error('Mermaid module is not available')
-
-    const mermaidImport = await cdnLoader.loadCdn() ?? await import('mermaid')
-    const mermaidCandidate = mermaidImport.default ?? mermaidImport
-    assertMermaidModule(mermaidCandidate, cdnLoader.getCdnUrl() ?? 'the local "mermaid" package')
-    mermaid = mermaidCandidate
-    mermaid.initialize({
+    const config: MermaidConfig = {
       startOnLoad: false,
       securityLevel: 'loose',
-      ...(resolveGetter(options.config) ?? {}),
-    })
-    loaded = true
+      ...resolveGetter(options.config),
+    }
+    if (instance) {
+      instance.initialize(config)
+      return instance
+    }
+
+    // The Mermaid 13 UMD build exposes only the shared API. Keep its defaults intact.
+    return {
+      parse: (code: string) => api.prepare(code, { config }),
+      render: (id: string, code: string) => api.render(id, code, { config }),
+    }
   }
 
-  async function ensureLoaded(): Promise<void> {
-    if (!loaded)
-      await load()
+  function getRenderer() {
+    if (!renderer) {
+      const pending = loadRenderer().catch((error) => {
+        if (renderer === pending)
+          renderer = undefined
+        throw error
+      })
+      renderer = pending
+    }
+    return renderer
+  }
+
+  async function parseSource(code: string, isDark?: boolean) {
+    const source = wrapThemeCode(code, isDark)
+    const api = await getRenderer()
+    await api.parse(source)
+    return { api, source }
   }
 
   async function parse(code: string): Promise<MermaidParseResult> {
     try {
-      await ensureLoaded()
-      await mermaid!.parse(wrapThemeCode(code))
+      await parseSource(code)
       return { valid: true }
     }
     catch (error) {
@@ -128,19 +140,20 @@ export function createMermaidRuntime(options: MermaidRuntimeOptions = {}): Merma
     }
   }
 
-  async function render(code: string): Promise<MermaidRenderResult> {
-    const parseResult = await parse(code)
-    if (!parseResult.valid || !isClient())
-      return { error: parseResult.error, valid: false }
-
-    const id = `mermaid-${randomStr()}`
-
+  async function render(code: string, isDark?: boolean): Promise<MermaidRenderResult> {
+    let id: string | undefined
     try {
-      const result = await mermaid!.render(id, wrapThemeCode(code))
+      const { api, source } = await parseSource(code, isDark)
+      if (!isClient())
+        return { valid: false }
+
+      id = `mermaid-${randomStr()}`
+      const result = await api.render(id, source)
       return { svg: result.svg, valid: true }
     }
     catch (error) {
-      document.getElementById(`d${id}`)?.remove()
+      if (id)
+        document.getElementById(`d${id}`)?.remove()
       return {
         valid: false,
         error: toError(error),
@@ -148,19 +161,17 @@ export function createMermaidRuntime(options: MermaidRuntimeOptions = {}): Merma
     }
   }
 
-  async function preload() {
-    if (!await isEnabled() || loaded)
-      return
-
-    await load()
-  }
-
   return {
     installed: isEnabled(),
-    preload,
-    load,
+    async preload() {
+      if (await isEnabled())
+        await getRenderer()
+    },
+    async load() {
+      await getRenderer()
+    },
     dispose() {
-      // Mermaid owns a process-wide module singleton and has no disposal API.
+      renderer = undefined
     },
     parse,
     render,

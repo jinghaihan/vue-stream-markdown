@@ -10,20 +10,15 @@ export interface MermaidExtensionOptions<TErrorComponent = never>
 export function mermaid<TErrorComponent = never>(
   options: MermaidExtensionOptions<TErrorComponent> = {},
 ): MermaidExtension<TErrorComponent> {
-  let isDark = false
-  const runtime = createMermaidRuntime({
-    ...options,
-    isDark: () => isDark,
-  })
+  const runtime = createMermaidRuntime(options)
 
   return {
     errorComponent: options.errorComponent,
     preload: runtime.preload,
     dispose: runtime.dispose,
     supports: () => true,
-    async render(input) {
-      isDark = input.isDark
-      return await runtime.render(input.code)
+    render(input) {
+      return runtime.render(input.code, input.isDark)
     },
   }
 }

@@ -54,6 +54,65 @@ describe('cDN module guards', () => {
     )
   })
 
+  it('shares one pending Mermaid load per runtime and retries failed imports', async () => {
+    const createMermaid = vi.fn(() => ({
+      initialize: vi.fn(),
+      parse: vi.fn(),
+      prepare: vi.fn(),
+      render: vi.fn(),
+    }))
+    vi.mocked(dynamicImport)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ createMermaid })
+    const runtime = createMermaidRuntime({
+      cdnOptions: cdnModule(),
+    })
+
+    await expect(runtime.load()).rejects.toThrow('offline')
+    await Promise.all([
+      runtime.load(),
+      runtime.load(),
+      runtime.preload(),
+    ])
+    expect(createMermaid).toHaveBeenCalledOnce()
+    expect(dynamicImport).toHaveBeenCalledTimes(2)
+
+    const other = createMermaidRuntime({
+      cdnOptions: {
+        getUrl: () => 'https://other.example.test/mermaid.js',
+      },
+    })
+    await other.load()
+    expect(dynamicImport).toHaveBeenLastCalledWith('https://other.example.test/mermaid.js')
+    expect(createMermaid).toHaveBeenCalledTimes(2)
+  })
+
+  it('passes config per call when the Mermaid CDN only exposes a global API', async () => {
+    const api = {
+      initialize: vi.fn(),
+      parse: vi.fn(),
+      prepare: vi.fn(),
+      render: vi.fn(async () => ({ svg: '<svg />' })),
+    }
+    vi.stubGlobal('window', { mermaid: api })
+    vi.mocked(dynamicImport).mockResolvedValue({})
+    const config = {
+      flowchart: { rankSpacing: 35 },
+    }
+    const runtime = createMermaidRuntime({
+      cdnOptions: cdnModule(),
+      config,
+    })
+
+    expect((await runtime.render('flowchart LR\n  A --> B')).valid).toBe(true)
+    const options = {
+      config: expect.objectContaining(config),
+    }
+    expect(api.prepare).toHaveBeenCalledWith(expect.any(String), options)
+    expect(api.render).toHaveBeenCalledWith(expect.any(String), expect.any(String), options)
+    expect(api.initialize).not.toHaveBeenCalled()
+  })
+
   it('reports an incomplete Beautiful Mermaid module', async () => {
     vi.mocked(dynamicImport).mockResolvedValue({
       renderMermaidSVGAsync: () => {},
