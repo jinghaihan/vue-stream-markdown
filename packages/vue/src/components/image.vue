@@ -16,6 +16,7 @@ import {
 import { useCycleList } from '@vueuse/core'
 import { computed, ref, toRefs, watch } from 'vue'
 import { useContext, useControls, useI18n, useMediumZoom } from '../composables'
+import { useImageDownload } from '../composables/use-image-download'
 
 const props = withDefaults(defineProps<UIImageProps>(), {
   preview: true,
@@ -95,9 +96,14 @@ const controlPosition = computed(() => model.value.controlPosition)
 const imageStyle = computed(() => model.value.imageStyle)
 const modalLabel = computed(() => props.alt || props.title || t('dialog.imagePreview', 'button.preview'))
 
+const { download, feedback } = useImageDownload(imageSrc, url => props.handleDownload?.(url))
+
 const builtinControls = computed((): Control[] => model.value.controls.map(item => ({
   ...item,
   name: t(item.labelKey ?? ''),
+  ...(item.key === 'download'
+    ? feedback.value
+    : undefined),
   onClick: () => handleControlClick(item.key),
   visible: () => item.visible ?? true,
 })))
@@ -145,7 +151,7 @@ function rotateRight() {
 
 function handleControlClick(key: ImagePreviewControlKey) {
   const actions: Record<ImagePreviewControlKey, () => void> = {
-    download: () => props.handleDownload?.(imageSrc.value),
+    download,
     previous: prev,
     next,
     flipX: flipHorizontal,

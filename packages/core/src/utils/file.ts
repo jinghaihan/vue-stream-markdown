@@ -19,14 +19,28 @@ export function save(filename: string, content: string | Blob, mimeType: string)
   a.href = url
   a.download = filename
   document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  try {
+    a.click()
+  }
+  finally {
+    a.remove()
+    URL.revokeObjectURL(url)
+  }
 }
 
 export async function saveImage(url: string, alt?: string) {
   const response = await fetch(url)
+  if (!response.ok)
+    throw new Error(`Image download failed (HTTP ${response.status})`)
+
+  const type = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+  if (type && !type.startsWith('image/') && type !== 'application/octet-stream')
+    throw new Error('Expected an image response')
+
   const blob = await response.blob()
+  if (!blob.size)
+    throw new Error('Empty image response')
+
   const urlPath = new URL(url, window.location.origin).pathname
   const originalFilename = urlPath.split('/').pop() || ''
   const extension = originalFilename.split('.').pop()

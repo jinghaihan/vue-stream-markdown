@@ -3,6 +3,7 @@ import type { MarkdownRendererProps } from '../../types'
 import { createImageModel, resolveTextDirection, saveImage } from '@stream-markdown/core'
 import { computed, ref } from 'vue'
 import { useContext, useControls, useI18n, useSanitizers } from '../../composables'
+import { useImageDownload } from '../../composables/use-image-download'
 import { collectImageSources } from './markdown/node-utils'
 
 const props = defineProps<MarkdownRendererProps & {
@@ -94,8 +95,10 @@ async function handleDownload(url: string = imageSrc.value) {
   if (!url)
     return
   if (await beforeDownload({ type: 'image', url }))
-    saveImage(url, alt.value)
+    await saveImage(url, alt.value)
 }
+
+const { download, feedback } = useImageDownload(imageSrc, handleDownload)
 
 function setMaskOpacity(opacity: number) {
   if (maskRef.value)
@@ -127,7 +130,8 @@ function setMaskOpacity(opacity: number) {
             :icon-width="16"
             :icon-height="16"
             :button-style="{ backgroundColor: 'color-mix(in oklab, var(--background) 90%, transparent)' }"
-            @click="() => handleDownload(imageSrc)"
+            v-bind="feedback"
+            @click="download"
           />
         </div>
       </div>
