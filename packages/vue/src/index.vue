@@ -119,6 +119,7 @@ const document = shallowRef<MarkdownDocument>({
   nodes: [],
 })
 const completionInfo = shallowRef<CompletionInfo>()
+const documentLoading = shallowRef(false)
 
 const parser = createMarkmendParser({
   completion: props.completion,
@@ -173,8 +174,9 @@ watch(
         return
 
       completionInfo.value = result.completion
-      const nextDocument = result.document
-      document.value = nextDocument
+      // Keep the final rows and their loading state in the same render.
+      documentLoading.value = currentMode === 'streaming'
+      document.value = result.document
 
       if (currentMode === 'static') {
         await nextTick()
@@ -263,7 +265,7 @@ defineExpose({
     <MarkdownNodes
       :completion-info="completionInfo"
       :components="components"
-      :loading="mode === 'streaming'"
+      :loading="documentLoading"
       :nodes="document.nodes"
     />
   </div>

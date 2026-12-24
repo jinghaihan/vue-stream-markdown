@@ -19,11 +19,13 @@ beforeEach(() => {
   document.head.append(stylesheet)
   const positions = new WeakMap<Element, number>()
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
-    return this.matches(viewportSelector)
+    return this.matches(viewportSelector) || this.matches('[data-stream-markdown="table-inner-wrapper"]')
       ? 200
       : 0
   })
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    if (this.matches('[data-stream-markdown="table-inner-wrapper"]'))
+      return this.querySelectorAll('tbody tr').length * 20
     const code = this.querySelector('pre > code')
     if (!code)
       return 0
@@ -80,6 +82,50 @@ async function settle() {
   await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()))
   await flushPromises()
 }
+
+describe('the end of a streaming block', () => {
+  it.each([
+    ['code', 'static'],
+    ['table', 'static'],
+    ['code', 'next block'],
+    ['table', 'next block'],
+  ])('keeps the final %s rows in view when switching to %s', async (type, end) => {
+    const table = type === 'table'
+    const block = (count: number) => {
+      const lines = Array.from({ length: count }, (_, i) => table
+        ? `| ${i} |`
+        : `line ${i}`).join('\n')
+      return table
+        ? `| Name |\n| --- |\n${lines}`
+        : markdown(lines)
+    }
+    const wrapper = mount(Markdown, {
+      props: {
+        content: block(30),
+        mode: 'streaming',
+        codeOptions: { maxHeight: 200, virtualScroll: true },
+        tableOptions: { maxHeight: 200 },
+      },
+    })
+    await settle()
+    const viewport = wrapper.get(table ? '[data-stream-markdown="table-inner-wrapper"]' : viewportSelector).element
+    const bottom = viewport.scrollTop
+    expect(bottom).toBeGreaterThan(0)
+    const update = wrapper as unknown as { setProps: (props: { content: string, mode: string }) => Promise<void> }
+    await update.setProps({
+      content: block(35) + (end === 'static'
+        ? ''
+        : '\n\nNext'),
+      mode: end === 'static'
+        ? 'static'
+        : 'streaming',
+    })
+    await settle()
+    expect(viewport.scrollTop).toBeGreaterThan(bottom)
+    expect(viewport.scrollTop).toBe(viewport.scrollHeight - viewport.clientHeight)
+    wrapper.unmount()
+  })
+})
 
 describe('virtual code blocks', () => {
   it('renders all lines when custom CSS enables wrapping', async () => {
@@ -177,6 +223,7 @@ describe('virtual code blocks', () => {
     })
     await settle()
     expect(wrapper.findAll(rows).length).toBeLessThan(40)
+    expect(wrapper.get('pre').attributes('style')).toContain('overflow-anchor: none')
     const width = wrapper.get('pre').element.style.minWidth
     expect(width).toContain('2000px')
     expect(width).toContain('var(--stream-markdown-line-number-width)')

@@ -127,6 +127,9 @@ export default defineComponent({
             '--stream-markdown-line-number-width': props.showLineNumbers ? lineNumberWidth.value : undefined,
             'counterReset': `line ${props.startLine + (enabled.value ? firstIndex.value : 0) - 1}`,
             'color': props.tokens?.fg ?? 'inherit',
+            // Virtual rows move as the window shifts. Native scroll anchoring
+            // would compensate for the same offset a second time.
+            'overflowAnchor': enabled.value ? 'none' : undefined,
             'minWidth': enabled.value && width.value
               ? `calc(${width.value}px + ${props.showLineNumbers ? '3rem + var(--stream-markdown-line-number-width)' : '2rem'})`
               : undefined,

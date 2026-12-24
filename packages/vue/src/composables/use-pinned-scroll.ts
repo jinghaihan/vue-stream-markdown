@@ -28,18 +28,32 @@ export function usePinnedScroll(options: UsePinnedScrollOptions) {
   const pinned = ref(true)
   let programmaticScrollTop: number | undefined
   let scrollFrame: number | undefined
+  let pendingContentTarget: HTMLElement | undefined
+
+  function scrollTarget() {
+    const element = toValue(options.target)
+    if (element && pinned.value && toValue(options.enabled)
+      && (toValue(options.active) || element === pendingContentTarget)) {
+      return element
+    }
+  }
 
   function followBottom() {
-    if (typeof window === 'undefined' || scrollFrame !== undefined
-      || !toValue(options.target) || !toValue(options.enabled) || !toValue(options.active) || !pinned.value) {
+    if (typeof window === 'undefined' || scrollFrame !== undefined || !scrollTarget())
       return
-    }
 
     scrollFrame = window.requestAnimationFrame(() => {
       scrollFrame = undefined
-      const element = toValue(options.target)
-      if (!element || !toValue(options.enabled) || !toValue(options.active) || !pinned.value)
+      const element = scrollTarget()
+      pendingContentTarget = undefined
+      if (!element)
         return
+
+      // The reader can move up before the browser delivers the scroll event.
+      if (!toValue(options.active) && programmaticScrollTop !== undefined
+        && programmaticScrollTop - element.scrollTop >= BOTTOM_THRESHOLD_PX) {
+        return
+      }
 
       element.scrollTop = element.scrollHeight
       programmaticScrollTop = element.scrollTop
@@ -69,22 +83,27 @@ export function usePinnedScroll(options: UsePinnedScrollOptions) {
   )
 
   watch(
-    () => toValue(options.active),
-    (active, wasActive) => {
-      if (!active || (active && !wasActive))
+    [
+      () => toValue(options.target),
+      () => toValue(options.active),
+      () => toValue(options.enabled),
+      () => toValue(options.contentKey),
+    ],
+    ([target, active, enabled, key], [previousTarget, wasActive, wasEnabled, previousKey]) => {
+      if (target !== previousTarget)
+        programmaticScrollTop = undefined
+      if (active && !wasActive)
         pinned.value = true
-    },
-    { immediate: true },
-  )
 
-  watch(
-    () => [
-      toValue(options.target),
-      toValue(options.active),
-      toValue(options.enabled),
-      toValue(options.contentKey),
-    ] as const,
-    followBottom,
+      // Final rows can arrive with the end signal or one tick before it.
+      // Only a pending content change may finish scrolling after the stream.
+      if (target !== previousTarget || !enabled || !pinned.value)
+        pendingContentTarget = undefined
+      else if (wasActive && wasEnabled && key !== previousKey)
+        pendingContentTarget = target
+
+      followBottom()
+    },
     { flush: 'post', immediate: true },
   )
 

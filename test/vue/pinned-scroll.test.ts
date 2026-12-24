@@ -113,6 +113,46 @@ describe('pinned scrolling', () => {
     expect(state.element.scrollTop).toBe(1100)
   })
 
+  it.each([true, false])('follows the last update once when the stream ends (same tick: %s)', async (sameTick) => {
+    const state = mountPinnedScroll()
+    await flushScrollWatchers()
+    state.readScrollHeight.mockClear()
+    state.setScrollHeight(1200)
+    state.contentKey.value++
+    if (!sameTick)
+      await nextTick()
+    state.active.value = false
+    await flushScrollWatchers()
+    expect(state.element.scrollTop).toBe(1200)
+
+    state.setScrollHeight(1400)
+    state.contentKey.value++
+    await flushScrollWatchers()
+    expect(state.element.scrollTop).toBe(1200)
+    expect(state.readScrollHeight).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['before', 'after', 'before event delivery'])('respects a reader scrolling up around the last update (%s)', async (when) => {
+    const state = mountPinnedScroll()
+    await flushScrollWatchers()
+    const scrollUp = () => {
+      state.element.scrollTop = 200
+      state.element.dispatchEvent(new Event('scroll'))
+    }
+    if (when === 'before')
+      scrollUp()
+    state.setScrollHeight(1200)
+    state.contentKey.value++
+    state.active.value = false
+    await nextTick()
+    if (when === 'after')
+      scrollUp()
+    if (when === 'before event delivery')
+      state.element.scrollTop = 200
+    await flushScrollWatchers()
+    expect(state.element.scrollTop).toBe(200)
+  })
+
   it('does not change the scroll position while disabled', async () => {
     const state = mountPinnedScroll()
     state.enabled.value = false
