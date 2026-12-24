@@ -168,6 +168,11 @@ export function createNodeRenderer(options: NodeRendererOptions): NodeRenderer {
     }
 
     const resolvedAttrs = resolveAttributes(attrs)
+    if (tag === 'code')
+      resolvedAttrs.dir = 'ltr'
+    else
+      resolvedAttrs.dir ??= resolveNodeDirection(tag, node, context.dir.value, loading)
+
     const className = [
       BLOCK_STYLES[tag],
       ELEMENT_STYLES[tag],
@@ -178,7 +183,7 @@ export function createNodeRenderer(options: NodeRendererOptions): NodeRenderer {
       return renderListNode(tag, resolvedAttrs, className, children, loading, key, hideCaret, orderedListItemNumber)
 
     if (tag === 'li')
-      return renderListItem(tag, resolvedAttrs, className, children, loading, key, hideCaret, node)
+      return renderListItem(tag, resolvedAttrs, className, children, loading, key, hideCaret)
 
     if (tag === 'a') {
       const completion = options.getCompletionInfo()
@@ -230,9 +235,6 @@ export function createNodeRenderer(options: NodeRendererOptions): NodeRenderer {
       'key': key,
       'class': className,
       'data-stream-markdown': resolveDataAttribute(tag),
-      'dir': tag === 'code'
-        ? 'ltr'
-        : resolvedAttrs.dir ?? resolveNodeDirection(tag, node, context.dir.value),
     }, renderNodes(children, loading, key, hideCaret))
   }
 
@@ -244,7 +246,6 @@ export function createNodeRenderer(options: NodeRendererOptions): NodeRenderer {
     loading: boolean,
     key: string,
     hideCaret: boolean,
-    node: Node,
   ): VNodeChild {
     const firstBlockIndex = children.findIndex(child => isBlockNode(child))
     if (firstBlockIndex === 0) {
@@ -253,7 +254,6 @@ export function createNodeRenderer(options: NodeRendererOptions): NodeRenderer {
         key,
         'class': className,
         'data-stream-markdown': resolveDataAttribute(tag),
-        'dir': resolveNodeDirection(tag, node, context.dir.value),
       }, renderNodes(children, loading, key, hideCaret))
     }
 
@@ -269,7 +269,6 @@ export function createNodeRenderer(options: NodeRendererOptions): NodeRenderer {
       key,
       'class': className,
       'data-stream-markdown': resolveDataAttribute(tag),
-      'dir': resolveNodeDirection(tag, node, context.dir.value),
     }, [
       renderNode(
         paragraph,

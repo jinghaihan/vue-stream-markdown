@@ -1,5 +1,5 @@
 import type { ElementNode, Node } from '@markmend/parser'
-import { resolveTextDirection } from '@stream-markdown/core'
+import { detectTextDirection } from '@stream-markdown/core'
 
 const DIRECTIONAL_TAGS = new Set([
   'blockquote',
@@ -57,10 +57,20 @@ export function resolveNodeDirection(
   tag: string,
   node: Node,
   direction: 'auto' | 'ltr' | 'rtl' | undefined,
+  loading: boolean,
 ) {
   if (!DIRECTIONAL_TAGS.has(tag))
     return undefined
-  return resolveTextDirection(getNodeText(node), direction)
+  if (direction !== 'auto')
+    return direction
+
+  // The majority can change with every chunk. Use the first visible letter
+  // until this block settles, ignoring leading digits and punctuation.
+  const text = getNodeText(node)
+  const firstLetter = loading
+    ? text.match(/\p{L}/u)?.[0]
+    : undefined
+  return detectTextDirection(firstLetter ?? text)
 }
 
 export function resolveAttributes(attrs: ElementNode[1]): Record<string, unknown> {

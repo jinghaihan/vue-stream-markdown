@@ -711,6 +711,59 @@ describe('stream markdown', () => {
     wrapper.unmount()
   })
 
+  it('keeps the active paragraph on its first letter until the block or stream ends', async () => {
+    const wrapper = mount(Markdown, {
+      props: {
+        content: '你好',
+        mode: 'streaming',
+        dir: 'auto',
+        enableAnimate: false,
+      },
+    })
+    const update = wrapper as unknown as MarkdownTestWrapper
+    await flushPromises()
+    const first = wrapper.get('p')
+    expect(first.attributes('dir')).toBe('ltr')
+
+    const mixed = '你好 مرحبا بالعالم'
+    await update.setProps({ content: mixed })
+    await flushPromises()
+    expect(wrapper.get('p').element).toBe(first.element)
+    expect(first.attributes('dir')).toBe('ltr')
+
+    await update.setProps({ content: `${mixed}\n\n123 ! \`code\` **مرحبا** long English text` })
+    await flushPromises()
+    expect(wrapper.findAll('p').map(p => p.attributes('dir'))).toEqual(['rtl', 'rtl'])
+    expect(wrapper.get('code').attributes('dir')).toBe('ltr')
+
+    await update.setProps({ mode: 'static' })
+    await flushPromises()
+    expect(wrapper.findAll('p').map(p => p.attributes('dir'))).toEqual(['rtl', 'ltr'])
+    wrapper.unmount()
+  })
+
+  it.each(['-', '1.'])('only uses the first letter for the unfinished %s list item', async (marker) => {
+    const wrapper = mount(Markdown, {
+      props: {
+        content: `${marker} 你好 مرحبا بالعالم\n${marker} ١٢٣ 你好 مرحبا بالعالم`,
+        dir: 'auto',
+        mode: 'streaming',
+      },
+    })
+    await flushPromises()
+    expect(wrapper.findAll('li').map(li => li.attributes('dir'))).toEqual(['rtl', 'ltr'])
+    wrapper.unmount()
+  })
+
+  it.each(['ltr', 'rtl', undefined] as const)('respects a fixed or omitted direction (%s) while streaming', async (dir) => {
+    const wrapper = mount(Markdown, {
+      props: { content: 'مرحبا long English text', mode: 'streaming', dir },
+    })
+    await flushPromises()
+    expect(wrapper.get('p').attributes('dir')).toBe(dir)
+    wrapper.unmount()
+  })
+
   it('ignores code content when detecting text direction', async () => {
     const wrapper = mount(Markdown, {
       props: {
