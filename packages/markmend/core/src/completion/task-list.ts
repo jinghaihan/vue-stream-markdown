@@ -8,6 +8,8 @@ import {
 } from './pattern'
 import { isRangeOverlappingRanges } from './utils'
 
+const quoteMarkerPattern = /^ {0,3}>[ \t]?/
+const codeIndentPattern = /^(?: {4}| {0,3}\t)/
 const zeroWidthSpace = '\u200B'
 
 /**
@@ -77,20 +79,37 @@ export function completeTaskList(content: string, context?: CompletionContext): 
   }
 
   const previousLine = lines.at(-2)
-  if (previousLine !== undefined
-    && isListItem(previousLine)
-    && indentedStandaloneDashPattern.test(lastLine)) {
+  if (previousLine === undefined)
+    return content
+
+  return stabilizeSetextUnderline(content, previousLine, lastLine)
+}
+
+function stabilizeSetextUnderline(content: string, previousLine: string, lastLine: string): string {
+  // Only lines at the same quote depth can form a Setext heading.
+  let markerLine = lastLine
+  while (quoteMarkerPattern.test(markerLine)) {
+    if (!quoteMarkerPattern.test(previousLine))
+      return content
+    previousLine = previousLine.replace(quoteMarkerPattern, '')
+    markerLine = markerLine.replace(quoteMarkerPattern, '')
+  }
+  if (quoteMarkerPattern.test(previousLine) || !previousLine.trim())
+    return content
+
+  if (markerLine !== lastLine && (codeIndentPattern.test(previousLine) || codeIndentPattern.test(markerLine)))
+    return content
+
+  const followsListItem = isListItem(previousLine)
+  if (followsListItem && indentedStandaloneDashPattern.test(markerLine)) {
     // A nested bare dash is ambiguous to Markdown parsers: while it has no
     // item content, Comark can interpret it as a Setext underline for the
     // parent list item's text. Hide this transient line until its content
     // arrives so the parent item does not change shape mid-stream.
-    return lines.slice(0, -1).join('\n')
+    return content.slice(0, content.lastIndexOf('\n'))
   }
 
-  if (previousLine !== undefined
-    && previousLine.trim() !== ''
-    && !isListItem(previousLine)
-    && isPartialSetextUnderline(lastLine)) {
+  if (!followsListItem && isPartialSetextUnderline(markerLine)) {
     return `${content.trimEnd()}${zeroWidthSpace}`
   }
 
